@@ -31,8 +31,11 @@ export interface ProcessMessagingResult {
 }
 
 // Meta identifica un mismo mensaje de Instagram con dos ids distintos: uno en el webhook y otro en la lista de
-// conversaciones. Sin esta comprobación cada mensaje quedaba guardado dos veces (una por cada vía).
+// conversaciones (y en la respuesta al enviar). Sin esta comprobación cada mensaje quedaba guardado dos veces.
+// Solo se considera duplicado si el gemelo llegó por la OTRA vía (los ids de cada vía empiezan distinto): así, si el
+// cliente escribe "Hola" tres veces seguidas, se guardan las tres.
 const INSTAGRAM_DUPLICATE_WINDOW_MS = 2 * 60 * 1000;
+const ID_FAMILY_PREFIX_LENGTH = 4;
 
 async function isDuplicateInstagramMessage(candidate: {
   organizationId: string;
@@ -40,6 +43,7 @@ async function isDuplicateInstagramMessage(candidate: {
   direction: string;
   body: string;
   at: Date;
+  providerMsgId: string;
 }): Promise<boolean> {
   const twin = await prisma.message.findFirst({
     where: {
@@ -52,6 +56,7 @@ async function isDuplicateInstagramMessage(candidate: {
         gte: new Date(candidate.at.getTime() - INSTAGRAM_DUPLICATE_WINDOW_MS),
         lte: new Date(candidate.at.getTime() + INSTAGRAM_DUPLICATE_WINDOW_MS),
       },
+      NOT: { providerMsgId: { startsWith: candidate.providerMsgId.slice(0, ID_FAMILY_PREFIX_LENGTH) } },
     },
     select: { id: true },
   });
@@ -273,6 +278,7 @@ async function handleSingleMessagingItem(
       direction,
       body: bodyText,
       at: new Date(),
+      providerMsgId: mid,
     }))
   ) {
     return false;
@@ -640,6 +646,7 @@ export async function syncConnectedPageConversations(connectedAccountId: string)
             direction: syncedDirection,
             body: inboundBody,
             at: new Date(msg.created_time),
+            providerMsgId: msg.id,
           }))
         ) {
           continue;
