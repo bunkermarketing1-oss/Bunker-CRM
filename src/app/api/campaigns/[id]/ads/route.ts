@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { requireManager } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
 import { countMetaConversions, META_GRAPH_VERSION } from "@/lib/integrations/meta";
 import { CampaignAdCreative, CampaignAdsResponse } from "@/types/campaigns";
@@ -64,7 +64,7 @@ interface RouteContext {
 
 export async function GET(req: NextRequest, { params }: RouteContext) {
   try {
-    const { user, errorResponse } = await requireAuth(req);
+    const { user, errorResponse } = await requireManager(req);
     if (errorResponse) return errorResponse;
 
     const { id } = await params;

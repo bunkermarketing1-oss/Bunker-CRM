@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth, requireAdmin } from "@/lib/auth";
+import { requireManager, requireAdmin } from "@/lib/auth";
 import { CLIENT_STATUSES, isOrgMember, parseAmount } from "@/lib/validation-helpers";
 import { validateAndNormalizePhone } from "@/lib/phone";
 
@@ -12,7 +12,7 @@ interface RouteParams {
 
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
-    const { user, errorResponse } = await requireAuth(req);
+    const { user, errorResponse } = await requireManager(req);
     if (errorResponse) return errorResponse;
 
     const { id } = params;
@@ -119,7 +119,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   try {
-    const { user, errorResponse } = await requireAuth(req);
+    const { user, errorResponse } = await requireManager(req);
     if (errorResponse) return errorResponse;
 
     const { id } = params;

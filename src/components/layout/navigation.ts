@@ -38,6 +38,10 @@ export interface NavSection {
 /**
  * Menú por rol. Es la única definición: el Sidebar y la paleta de comandos (⌘K) la leen,
  * así que una página nueva solo se registra aquí.
+ *
+ * Portal de un cliente, dos niveles:
+ * - Vendedor: solo lo que necesita para atender y vender (sin la ficha de la empresa, el pipeline ni la inversión).
+ * - Dueño / manager: lo mismo más la empresa, el pipeline, las campañas y la supervisión del equipo.
  */
 export const CLIENT_NAVIGATION: NavSection[] = [
   {
@@ -47,38 +51,35 @@ export const CLIENT_NAVIGATION: NavSection[] = [
       { href: ROUTES.INBOX, icon: Inbox, label: { es: "Bandeja de Entrada", en: "Inbox" } },
       { href: ROUTES.APPOINTMENTS, icon: CalendarDays, label: { es: "Citas & Agenda", en: "Appointments" } },
       { href: ROUTES.LEADS, icon: Users, label: { es: "Prospectos", en: "Prospects" } },
-      { href: ROUTES.CLIENTS, icon: Building2, label: { es: "Mi Empresa", en: "My Company" } },
-      { href: ROUTES.PIPELINE, icon: KanbanSquare, label: { es: "Pipeline", en: "Pipeline" } },
       { href: ROUTES.ACTIVITIES, icon: Activity, label: { es: "Actividades", en: "Activities" } },
       { href: ROUTES.CALLS, icon: PhoneCall, label: { es: "Central Telefónica", en: "Phone System" } },
       { href: ROUTES.SMS, icon: MessageSquare, label: { es: "Mensajes SMS", en: "SMS" } },
       { href: ROUTES.TASKS, icon: CheckSquare, label: { es: "Tareas", en: "Tasks" } },
     ],
   },
+];
+
+/** Solo para el dueño / manager del cliente. Un vendedor no ve nada de esto (ni la API se lo entrega). */
+const OWNER_NAVIGATION_SECTIONS: NavSection[] = [
   {
-    title: { es: "Resultados", en: "Results" },
+    title: { es: "Mi Negocio", en: "My Business" },
     items: [
+      { href: ROUTES.CLIENTS, icon: Building2, label: { es: "Mi Empresa", en: "My Company" } },
+      { href: ROUTES.PIPELINE, icon: KanbanSquare, label: { es: "Pipeline", en: "Pipeline" } },
       { href: ROUTES.CAMPAIGNS, icon: BarChart3, label: { es: "Mis Campañas", en: "My Campaigns" } },
+    ],
+  },
+  {
+    title: { es: "Supervisión", en: "Management" },
+    items: [
+      { href: ROUTES.TEAM_LIVE, icon: Radio, label: { es: "Supervisión en Vivo", en: "Live Supervision" } },
+      { href: ROUTES.TEAM_USERS, icon: Users, label: { es: "Equipo de Ventas", en: "Sales Team" } },
     ],
   },
 ];
 
-/** Solo para el dueño del cliente: supervisión de su equipo de ventas. Un vendedor no la ve. */
-const OWNER_NAVIGATION_SECTION: NavSection = {
-  title: { es: "Supervisión", en: "Management" },
-  items: [
-    {
-      href: ROUTES.TEAM_LIVE,
-      icon: Radio,
-      label: { es: "Supervisión en Vivo", en: "Live Supervision" },
-    },
-    {
-      href: ROUTES.TEAM_USERS,
-      icon: Users,
-      label: { es: "Equipo de Ventas", en: "Sales Team" },
-    },
-  ],
-};
+/** Rutas del portal que un vendedor no puede abrir aunque escriba la dirección a mano. */
+export const OWNER_ONLY_ROUTES: string[] = OWNER_NAVIGATION_SECTIONS.flatMap((section) => section.items.map((item) => item.href));
 
 export const ADMIN_NAVIGATION: NavSection[] = [
   {
@@ -128,7 +129,7 @@ export interface NavigationRole {
 export function navigationFor(user: NavigationRole | null | undefined): NavSection[] {
   if (!user?.isClientUser) return ADMIN_NAVIGATION;
 
-  const baseSections = user.isClientOwner ? [...CLIENT_NAVIGATION, OWNER_NAVIGATION_SECTION] : CLIENT_NAVIGATION;
+  const baseSections = user.isClientOwner ? [...CLIENT_NAVIGATION, ...OWNER_NAVIGATION_SECTIONS] : CLIENT_NAVIGATION;
 
   if (!user.clientId) return baseSections;
 

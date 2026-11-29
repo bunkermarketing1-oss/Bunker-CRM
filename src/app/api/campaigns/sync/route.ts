@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { requireManager } from "@/lib/auth";
 import { clientBelongsToOrg } from "@/lib/validation-helpers";
 import { INTEGRATION_PROVIDER, INTEGRATION_STATUS } from "@/lib/constants/integrations";
 import { syncMetaIntegration } from "@/lib/integrations/meta-sync";
@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   try {
-    const { user, errorResponse } = await requireAuth(req);
+    const { user, errorResponse } = await requireManager(req);
     if (errorResponse) return errorResponse;
 
     if (!isCommercialLicenseActive()) {

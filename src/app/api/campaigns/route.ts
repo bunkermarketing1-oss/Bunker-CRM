@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { requireManager } from "@/lib/auth";
 import { clientBelongsToOrg } from "@/lib/validation-helpers";
 import { AD_ACCOUNT_TYPES, CAMPAIGN_STATUS } from "@/lib/constants/integrations";
 import { isCommercialLicenseActive } from "@/lib/license";
@@ -17,7 +17,7 @@ const ALLOWED_DAYS = [7, 30, 90];
  */
 export async function GET(req: NextRequest) {
   try {
-    const { user, errorResponse } = await requireAuth(req);
+    const { user, errorResponse } = await requireManager(req);
     if (errorResponse) return errorResponse;
 
     if (!isCommercialLicenseActive()) {

@@ -325,3 +325,29 @@ export async function requireSupervisor(req: NextRequest): Promise<{
 
   return { user, errorResponse: null };
 }
+
+/**
+ * Datos del negocio que un vendedor no debe ver (ficha de la empresa, campañas e inversión): admin de Bunker o
+ * dueño / manager del cliente. Un vendedor (CLIENT) recibe 403. El scope de cliente lo sigue forzando la ruta.
+ */
+export async function requireManager(req: NextRequest): Promise<{
+  user: AuthenticatedUser | null;
+  errorResponse: NextResponse | null;
+}> {
+  const { user, errorResponse } = await requireAuth(req);
+  if (errorResponse || !user) {
+    return { user: null, errorResponse };
+  }
+
+  if (user.isClientUser && !user.isClientOwner) {
+    return {
+      user: null,
+      errorResponse: NextResponse.json(
+        { success: false, error: "Acceso denegado. Esta sección es solo para el dueño o manager de la empresa." },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return { user, errorResponse: null };
+}
