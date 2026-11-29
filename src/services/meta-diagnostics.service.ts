@@ -146,10 +146,29 @@ export async function diagnoseInstagramMessaging(
       META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS
     );
     const seconds = Math.round((Date.now() - startedAt) / 1000);
-    const list = dataOf<{ data?: { updated_time?: string }[] }>(conversations)?.data ?? [];
+    const conversationsBody = dataOf<{ data?: { updated_time?: string }[]; paging?: { next?: string } }>(conversations);
+    const list = conversationsBody?.data ?? [];
     checks.instagramConversations = conversations.ok
-      ? { count: list.length, latest: list[0]?.updated_time ?? null, seconds }
+      ? {
+          count: list.length,
+          latest: list[0]?.updated_time ?? null,
+          seconds,
+          // Meta a veces devuelve una primera página vacía con más páginas detrás.
+          hasMorePages: Boolean(conversationsBody?.paging?.next),
+        }
       : { error: conversations.error, code: conversations.code, seconds };
+
+    // Misma consulta directamente sobre la cuenta de Instagram, por si Meta solo responde por esa vía.
+    if (conversations.ok && list.length === 0) {
+      const direct = await probeMetaGraph(
+        `${ig.externalId}/conversations`,
+        { platform: "instagram", fields: "id,updated_time", limit: "3", access_token: token },
+        "GET",
+        META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS
+      );
+      const directList = dataOf<{ data?: unknown[] }>(direct)?.data ?? [];
+      checks.instagramConversationsViaAccount = direct.ok ? { count: directList.length } : { error: direct.error, code: direct.code };
+    }
     if (!conversations.ok) {
       problems.push(
         conversations.code === undefined
