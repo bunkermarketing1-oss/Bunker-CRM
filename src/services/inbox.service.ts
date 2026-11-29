@@ -32,9 +32,8 @@ interface GetInboxOptions {
 // llegan al instante por webhook y la bandeja siempre se lee de la base de datos, así que recargar no pierde nada.
 const clientLastSyncMap = new Map<string, number>();
 const AUTO_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
-// Conversaciones que arma la lista y tope de mensajes leídos para armarlas.
-const INBOX_MAX_CONVERSATIONS = 400;
-const INBOX_MAX_MESSAGES = 6000;
+// Mensajes más recientes que se leen (por el índice de fecha, es instantáneo) para armar la lista.
+const INBOX_MAX_MESSAGES = 3000;
 
 export async function getInboxConversations(
   organizationId: string,
@@ -165,23 +164,8 @@ export async function getInboxConversations(
     messageWhere.AND = andConditions;
   }
 
-  // La lista se arma por conversaciones, no por "los últimos N mensajes": un contacto que escribe mucho (o una
-  // sincronización masiva) ya no empuja fuera de la bandeja a las demás conversaciones. Se toman las más recientes
-  // y se leen los mensajes desde la última actividad de la más antigua de ellas.
-  const recentConversations = await prisma.message.groupBy({
-    by: ["channel", "leadId", "recipient"],
-    where: messageWhere,
-    _max: { createdAt: true },
-    orderBy: { _max: { createdAt: "desc" } },
-    take: INBOX_MAX_CONVERSATIONS,
-  });
-  const oldestActivity = recentConversations.reduce<Date | null>((oldest, group) => {
-    const last = group._max.createdAt;
-    return last && (!oldest || last < oldest) ? last : oldest;
-  }, null);
-
   const dbMessages = await prisma.message.findMany({
-    where: oldestActivity ? { ...messageWhere, createdAt: { gte: oldestActivity } } : messageWhere,
+    where: messageWhere,
     orderBy: { createdAt: "desc" },
     take: Math.max(limit, INBOX_MAX_MESSAGES),
     include: {
