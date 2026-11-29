@@ -3,11 +3,14 @@ import type { ConversationItem, ConversationMessage } from "@/types/inbox";
 const COMMENTS_TAB = "comments";
 const ALL_TAB = "all";
 
-/** Una conversación pertenece a una pestaña si coincide su canal; "comments" agrupa los dos tipos de comentario. */
-export function conversationMatchesChannel(channel: ConversationItem["channel"], tab: string): boolean {
+/**
+ * Una conversación pertenece a una pestaña si coincide su canal; "comments" agrupa los comentarios y los chats que
+ * nacieron de un comentario (`fromComment`), que no se mezclan con las conversaciones directas de su canal.
+ */
+export function conversationMatchesChannel(channel: ConversationItem["channel"], tab: string, fromComment = false): boolean {
   if (tab === ALL_TAB) return true;
-  if (tab === COMMENTS_TAB) return channel === "facebook_comment" || channel === "instagram_comment";
-  return channel === tab;
+  if (tab === COMMENTS_TAB) return fromComment || channel === "facebook_comment" || channel === "instagram_comment";
+  return channel === tab && !fromComment;
 }
 
 function mergeMessages(existing: ConversationMessage[], incoming: ConversationMessage[]): ConversationMessage[] {

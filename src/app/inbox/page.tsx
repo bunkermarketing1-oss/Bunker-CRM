@@ -645,7 +645,7 @@ function UnifiedInboxPageContent() {
   const activeConversations = useMemo(
     () =>
       conversations.filter(
-        (c) => conversationMatchesChannel(c.channel, activeChannel) && (!searchMatchIds || searchMatchIds.has(c.id))
+        (c) => conversationMatchesChannel(c.channel, activeChannel, c.fromComment) && (!searchMatchIds || searchMatchIds.has(c.id))
       ),
     [conversations, activeChannel, searchMatchIds]
   );

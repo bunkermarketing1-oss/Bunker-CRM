@@ -32,6 +32,8 @@ export interface ConversationItem {
   lastMessageText: string;
   lastMessageTime: string;
   waitingForReply?: boolean;
+  /** El chat nació de un comentario público (Meta abre el chat privado con un aviso automático): va en Comentarios. */
+  fromComment?: boolean;
   lastInboundTime?: string | null;
   postContext?: {
     postId: string;

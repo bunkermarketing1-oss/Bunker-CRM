@@ -29,3 +29,10 @@ test("la pestaña Comentarios agrupa los comentarios de Facebook e Instagram", (
   assert.equal(conversationMatchesChannel("sms", "all"), true);
   assert.equal(conversationMatchesChannel("whatsapp", "messenger"), false);
 });
+
+test("un chat que nació de un comentario va en Comentarios y no en su canal", () => {
+  assert.equal(conversationMatchesChannel("messenger", "comments", true), true);
+  assert.equal(conversationMatchesChannel("messenger", "messenger", true), false);
+  assert.equal(conversationMatchesChannel("messenger", "all", true), true);
+  assert.equal(conversationMatchesChannel("messenger", "messenger", false), true);
+});

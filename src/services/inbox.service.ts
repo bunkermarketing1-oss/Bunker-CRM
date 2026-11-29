@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { ACTIVITY_TYPE } from "@/lib/constants/crm";
 import { ACCOUNT_TYPE, ACCOUNT_STATUS } from "@/lib/constants/integrations";
 import { MESSAGE_CHANNEL, MESSAGE_DIRECTION, MESSAGE_STATUS } from "@/lib/constants/messaging";
+import { isCommentOriginText } from "@/lib/comment-origin";
+import { conversationMatchesChannel } from "@/lib/inbox-merge";
 import { sendMetaOutboundReply, syncConnectedPageConversations } from "@/services/meta-messaging.service";
 import { sendManualSms } from "@/services/sms.service";
 import { sendWhatsAppOutboundMessage } from "@/services/whatsapp-messaging.service";
@@ -318,32 +320,32 @@ export async function getInboxConversations(
 
   const allConversations = Array.from(dbConvMap.values());
 
+  for (const conv of allConversations) {
+    if ((conv.channel === "messenger" || conv.channel === "instagram") && conv.messages.some((m) => isCommentOriginText(m.body))) {
+      conv.fromComment = true;
+    }
+  }
+
   // Ordenar conversaciones por su mensaje más reciente (más nuevo arriba)
   allConversations.sort((a, b) => new Date(b.lastMessageTime).getTime() - new Date(a.lastMessageTime).getTime());
 
   // Estadísticas globales precisas por canal para las pestañas de navegación (nunca caen a 0 al filtrar por pestaña)
+  const countIn = (tab: string) => allConversations.filter((c) => conversationMatchesChannel(c.channel, tab, c.fromComment)).length;
   const stats: InboxStats = {
     total: allConversations.length,
     unread: allConversations.filter((c) => c.unreadCount > 0).length,
-    whatsapp: allConversations.filter((c) => c.channel === "whatsapp").length,
-    messenger: allConversations.filter((c) => c.channel === "messenger").length,
-    instagram: allConversations.filter((c) => c.channel === "instagram").length,
-    sms: allConversations.filter((c) => c.channel === "sms").length,
-    comments: allConversations.filter(
-      (c) => c.channel === "facebook_comment" || c.channel === "instagram_comment"
-    ).length,
+    whatsapp: countIn("whatsapp"),
+    messenger: countIn("messenger"),
+    instagram: countIn("instagram"),
+    sms: countIn("sms"),
+    comments: countIn("comments"),
   };
+
 
   // Filtrar el listado de conversaciones según la pestaña de canal activa
   let filteredConversations = allConversations;
   if (channel && channel !== "all") {
-    if (channel === "comments") {
-      filteredConversations = allConversations.filter(
-        (c) => c.channel === "facebook_comment" || c.channel === "instagram_comment"
-      );
-    } else {
-      filteredConversations = allConversations.filter((c) => c.channel === channel);
-    }
+    filteredConversations = allConversations.filter((c) => conversationMatchesChannel(c.channel, channel, c.fromComment));
 
     // Si en los mensajes recientes no hubo de este canal pero el usuario lo seleccionó,
     // buscar si existen mensajes históricos para este canal y agregarlos
