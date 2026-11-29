@@ -28,6 +28,7 @@ export function useInstagramDiagnosis(clientId: string) {
           instagramMessagesInCrm: json.instagramMessagesInCrm ?? 0,
           lastInstagramMessageAt: json.lastInstagramMessageAt ?? null,
           accounts: json.accounts ?? [],
+          notes: json.notes ?? [],
           recentInstagramWebhooks: json.recentInstagramWebhooks ?? [],
         });
       } catch {

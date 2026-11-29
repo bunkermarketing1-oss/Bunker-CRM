@@ -19,6 +19,16 @@ Antes de dar por terminada cualquier pantalla o endpoint, comprueba que no filtr
 
 ---
 
+## 0.1 Regla de producto: la plataforma dice qué está pasando
+
+Cuando algo no funciona o una pantalla sale vacía (un canal sin mensajes, una conexión caída, una sincronización que
+no trae nada), la propia pantalla debe decirlo con un mensaje **corto, franco y directo**: qué pasa posiblemente y
+qué hacer para repararlo ahí mismo. Sin tecnicismos ni párrafos: una o dos frases del tipo «Posiblemente falta X.
+Haz Y.», con el botón o enlace que lo arregla. Nunca un vacío mudo ni un «Ocurrió un error» genérico. Si la causa no
+es segura, se dice como posibilidad, no como hecho. Ejemplo: `InstagramDiagnosisCard` en Conexiones.
+
+---
+
 ## 1. Capas: dónde va cada cosa
 
 | Capa | Ubicación | Responsabilidad | No debe |

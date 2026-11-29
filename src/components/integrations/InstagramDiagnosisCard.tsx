@@ -80,6 +80,11 @@ export function InstagramDiagnosisCard({ clientId }: { clientId: string }) {
               )}
             </div>
           ))}
+          {diagnosis.notes?.map((note) => (
+            <p key={note} className="text-[11px] text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
+              {note}
+            </p>
+          ))}
           <button
             type="button"
             onClick={copyReport}

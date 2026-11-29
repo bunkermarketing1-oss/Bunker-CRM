@@ -331,6 +331,15 @@ function renderMessageContent(body: string, isOutbound: boolean) {
   );
 }
 
+// Un canal vacío no se queda mudo: dice con franqueza qué pasa posiblemente y dónde repararlo.
+const EMPTY_CHANNEL_HINTS: Record<string, string> = {
+  instagram:
+    'Sin mensajes de Instagram. Posiblemente la cuenta no tiene activado "Permitir acceso a los mensajes" o Meta aún no aprueba el acceso de la app.',
+  whatsapp: "Sin mensajes de WhatsApp. Posiblemente esta marca no tiene un número de WhatsApp conectado.",
+  messenger: "Sin mensajes de Messenger. Posiblemente la Página de Facebook no está conectada o asignada a esta marca.",
+  sms: "Sin mensajes SMS. Posiblemente esta marca no tiene una línea telefónica asignada.",
+};
+
 const UNATTENDED_REMINDER_MS = 5 * 60 * 1000;
 const UNATTENDED_SILENCE_MS = 10 * 60 * 1000;
 
@@ -1062,6 +1071,8 @@ function UnifiedInboxPageContent() {
     }
   };
 
+  // Con una búsqueda escrita, el vacío es de la búsqueda, no del canal.
+  const emptyHint = search.trim() ? null : EMPTY_CHANNEL_HINTS[activeChannel] ?? null;
   const needsBrand = !isClient && activeClientId === "all";
 
   // Aviso de chats sin atender: reloj de caricatura abajo a la derecha, con sonido al aparecer, cuando entra uno nuevo y como recordatorio.
@@ -1243,8 +1254,16 @@ function UnifiedInboxPageContent() {
                 <Inbox className="w-10 h-10 text-[#CBD5E1] dark:text-[#334155] mx-auto" />
                 <p className="font-bold text-sm text-[#121417] dark:text-white">Bandeja vacía</p>
                 <p className="text-[11px] text-[#8C929D]">
-                  No se encontraron mensajes en este canal o filtro seleccionado.
+                  {emptyHint ?? "No hay mensajes con este filtro."}
                 </p>
+                {!isClient && emptyHint && (
+                  <Link
+                    href={`/marketing/integrations?clientId=${encodeURIComponent(activeClientId)}`}
+                    className="inline-block text-[11px] font-bold text-amber-600 hover:underline"
+                  >
+                    Revisar en Conexiones
+                  </Link>
+                )}
                 <div className="pt-2 flex items-center justify-center gap-2 flex-wrap">
                   <button
                     onClick={() => fetchInbox(false, true)}

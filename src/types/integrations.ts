@@ -67,6 +67,8 @@ export interface InstagramAccountDiagnosis {
 }
 
 export interface InstagramDiagnosis {
+  /** Avisos francos que aplican aunque las comprobaciones salgan bien. */
+  notes?: string[];
   /** Últimos avisos de Instagram que Meta envió al CRM para esta marca. */
   recentInstagramWebhooks?: Record<string, unknown>[];
   appConfigured: boolean;

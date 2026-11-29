@@ -187,13 +187,12 @@ export async function diagnoseInstagramMessaging(
     if (!conversations.ok) {
       problems.push(
         conversations.code === undefined
-          ? `Meta tardó más de ${seconds} s en devolver las conversaciones de Instagram y se cortó la consulta ("${conversations.error}").`
-          : `Meta no deja leer los mensajes de Instagram: "${conversations.error}". Suele ser que la cuenta no tiene activado ` +
-              `"Permitir acceso a los mensajes" o que quien conectó Meta no tiene acceso de mensajes a esta cuenta.`
+          ? `Meta tardó más de ${seconds} s y no respondió. Posiblemente es un fallo temporal de Meta: vuelve a diagnosticar en unos minutos.`
+          : `Meta no deja leer los mensajes: "${conversations.error}". Posiblemente quien conectó Meta no tiene acceso de mensajes a esta cuenta.`
       );
     } else if (list.length === 0) {
       problems.push(
-        'Meta responde sin conversaciones: o la cuenta no tiene mensajes directos, o falta activar "Permitir acceso a los mensajes" en Instagram.'
+        'Meta no entrega ninguna conversación. Posiblemente falta activar "Permitir acceso a los mensajes" en la app de Instagram de esta cuenta (Configuración → Mensajes → Herramientas conectadas).'
       );
     }
 
@@ -233,7 +232,14 @@ export async function diagnoseInstagramMessaging(
     select: { createdAt: true, detailsJson: true },
   });
 
+  const someAccountDelivers = results.some((account) => account.problems.length === 0);
+
   return {
+    notes: someAccountDelivers
+      ? [
+          "Si solo llegan mensajes de algunas personas: posiblemente la app de Meta sigue en acceso estándar y solo entrega los de personas con rol en la app. Se resuelve cuando Meta apruebe el acceso avanzado de instagram_manage_messages (Revisión de la app).",
+        ]
+      : [],
     recentInstagramWebhooks: webhookTraces
       .map((trace): Record<string, unknown> => ({ at: trace.createdAt.toISOString(), ...safeParse(trace.detailsJson) }))
       .filter((trace) => trace.clientId === clientId),
