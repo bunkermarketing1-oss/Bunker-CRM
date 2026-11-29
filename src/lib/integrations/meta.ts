@@ -359,14 +359,15 @@ export async function listPageConversations(
 ) {
   const isInstagram = platform === "instagram";
   const fields = isInstagram
-    ? "id,updated_time,snippet,unread_count,participants{id,username,name},messages.limit(15){id,message,created_time,from,attachments{image_data,file_url,mime_type}}"
+    ? "id,updated_time,snippet,unread_count,participants{id,username,name},messages.limit(8){id,message,created_time,from,attachments{image_data,file_url,mime_type}}"
     : "id,updated_time,snippet,unread_count,senders,messages.limit(25){id,message,created_time,from,attachments{image_data,file_url,mime_type}}";
 
   try {
     const params: Record<string, string> = {
       access_token: pageToken,
       fields,
-      limit: isInstagram ? "15" : String(limit),
+      // Instagram: Meta se demora mucho si se piden muchas conversaciones con sus mensajes anidados (daba Timeout).
+      limit: isInstagram ? "6" : String(limit),
     };
     if (platform) params.platform = platform;
 

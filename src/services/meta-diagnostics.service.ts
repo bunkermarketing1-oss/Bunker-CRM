@@ -154,12 +154,24 @@ export async function diagnoseInstagramMessaging(
 
     // 3. Acceso real a las conversaciones de Instagram (falla si la cuenta no permite el acceso a mensajes).
     const startedAt = Date.now();
-    const conversations = await probeMetaGraph(
+    let conversations = await probeMetaGraph(
       `${pageId}/conversations`,
       { platform: "instagram", fields: "id,updated_time", limit: "3", access_token: token },
       "GET",
       META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS
     );
+    // Una cuenta con muchísimas conversaciones hace que Meta se demore: se reintenta pidiendo lo mínimo (1 sola, solo id).
+    const isTimeout = (result: typeof conversations) => !result.ok && /time ?out/i.test(result.error ?? "");
+    let retriedSmaller = false;
+    if (isTimeout(conversations)) {
+      retriedSmaller = true;
+      conversations = await probeMetaGraph(
+        `${pageId}/conversations`,
+        { platform: "instagram", fields: "id", limit: "1", access_token: token },
+        "GET",
+        META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS
+      );
+    }
     const seconds = Math.round((Date.now() - startedAt) / 1000);
     const conversationsBody = dataOf<{ data?: { updated_time?: string }[]; paging?: { next?: string } }>(conversations);
     const list = conversationsBody?.data ?? [];
@@ -171,7 +183,7 @@ export async function diagnoseInstagramMessaging(
           // Meta a veces devuelve una primera página vacía con más páginas detrás.
           hasMorePages: Boolean(conversationsBody?.paging?.next),
         }
-      : { error: conversations.error, code: conversations.code, seconds };
+      : { error: conversations.error, code: conversations.code, seconds, retriedSmaller };
 
     // Misma consulta directamente sobre la cuenta de Instagram, por si Meta solo responde por esa vía.
     if (conversations.ok && list.length === 0) {
@@ -186,8 +198,8 @@ export async function diagnoseInstagramMessaging(
     }
     if (!conversations.ok) {
       problems.push(
-        conversations.code === undefined
-          ? `Meta tardó más de ${seconds} s y no respondió. Posiblemente es un fallo temporal de Meta: vuelve a diagnosticar en unos minutos.`
+        isTimeout(conversations)
+          ? "Meta no responde a tiempo con esta cuenta (Timeout), ni pidiendo lo mínimo. Posiblemente la cuenta tiene muchísimas conversaciones o Meta está lento: vuelve a diagnosticar en unos minutos. Si sigue igual, es un fallo de Meta con esta cuenta, no del CRM."
           : `Meta no deja leer los mensajes: "${conversations.error}". Posiblemente quien conectó Meta no tiene acceso de mensajes a esta cuenta.`
       );
     } else if (list.length === 0) {
