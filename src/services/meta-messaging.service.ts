@@ -30,6 +30,34 @@ export interface ProcessMessagingResult {
   errors: string[];
 }
 
+// Meta identifica un mismo mensaje de Instagram con dos ids distintos: uno en el webhook y otro en la lista de
+// conversaciones. Sin esta comprobación cada mensaje quedaba guardado dos veces (una por cada vía).
+const INSTAGRAM_DUPLICATE_WINDOW_MS = 2 * 60 * 1000;
+
+async function isDuplicateInstagramMessage(candidate: {
+  organizationId: string;
+  recipient: string;
+  direction: string;
+  body: string;
+  at: Date;
+}): Promise<boolean> {
+  const twin = await prisma.message.findFirst({
+    where: {
+      organizationId: candidate.organizationId,
+      channel: MESSAGE_CHANNEL.INSTAGRAM,
+      recipient: candidate.recipient,
+      direction: candidate.direction,
+      body: candidate.body,
+      createdAt: {
+        gte: new Date(candidate.at.getTime() - INSTAGRAM_DUPLICATE_WINDOW_MS),
+        lte: new Date(candidate.at.getTime() + INSTAGRAM_DUPLICATE_WINDOW_MS),
+      },
+    },
+    select: { id: true },
+  });
+  return Boolean(twin);
+}
+
 /**
  * Normaliza y procesa los eventos entrantes de mensajería directa de Meta
  * (Facebook Messenger e Instagram Direct).
@@ -234,6 +262,20 @@ async function handleSingleMessagingItem(
       data: { clientId: connectedAccount.clientId },
     });
     lead.clientId = connectedAccount.clientId;
+  }
+
+  const direction = isEcho ? MESSAGE_DIRECTION.OUTBOUND : MESSAGE_DIRECTION.INBOUND;
+  if (
+    isInstagram &&
+    (await isDuplicateInstagramMessage({
+      organizationId: connectedAccount.organizationId,
+      recipient: leadExternalId,
+      direction,
+      body: bodyText,
+      at: new Date(),
+    }))
+  ) {
+    return false;
   }
 
   // 2. Registrar el mensaje en la tabla Message
@@ -585,13 +627,31 @@ export async function syncConnectedPageConversations(connectedAccountId: string)
           ? (attachmentUrl ? `${msg.message}\n${attachmentUrl}` : msg.message)
           : (attachmentUrl || "[Mensaje multimedia]");
 
+        const syncedDirection =
+          msg.from?.id === account.externalId ||
+          (Boolean(msg.from?.name && account.accountName) && msg.from!.name!.toLowerCase() === account.accountName!.toLowerCase())
+            ? MESSAGE_DIRECTION.OUTBOUND
+            : MESSAGE_DIRECTION.INBOUND;
+        if (
+          isInstagram &&
+          (await isDuplicateInstagramMessage({
+            organizationId: account.organizationId,
+            recipient: customer.id,
+            direction: syncedDirection,
+            body: inboundBody,
+            at: new Date(msg.created_time),
+          }))
+        ) {
+          continue;
+        }
+
         await prisma.message.create({
           data: {
             organizationId: account.organizationId,
             clientId: account.clientId,
             leadId: lead.id,
             channel: isInstagram ? MESSAGE_CHANNEL.INSTAGRAM : MESSAGE_CHANNEL.MESSENGER,
-            direction: (msg.from?.id === account.externalId || (Boolean(msg.from?.name && account.accountName) && msg.from!.name!.toLowerCase() === account.accountName!.toLowerCase())) ? MESSAGE_DIRECTION.OUTBOUND : MESSAGE_DIRECTION.INBOUND,
+            direction: syncedDirection,
             recipient: customer.id,
             body: inboundBody,
             providerMsgId: msg.id,
