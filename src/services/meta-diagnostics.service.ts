@@ -198,6 +198,11 @@ export async function diagnoseInstagramMessaging(
         instagramAccountSubscribedApps: igSubscription.ok ? igSubscription.data : igSubscription.error,
         messengerConversationsSamePage: messenger.ok ? "responde" : messenger.error,
       };
+      if (!viaAccount.ok && messenger.ok && igSubscription.ok) {
+        problems.push(
+          'Lo nuestro está bien (token, permisos, suscripción, Messenger de la Página responde) pero Meta no entrega los mensajes de Instagram. Posiblemente falta "Permitir acceso a los mensajes" en la app de Instagram, o la cuenta de Instagram no está bien enlazada a la Página (Facebook → Configuración de la Página → Cuentas vinculadas → Instagram). Prueba con un mensaje real desde una cuenta con rol en la app.'
+        );
+      }
       if (viaAccount.ok) {
         problems.push("Por la cuenta de Instagram directamente Meta sí responde: el CRM usará esa vía en la próxima sincronización.");
       }
