@@ -1,0 +1,190 @@
+import { prisma } from "@/lib/prisma";
+import { decryptSecret } from "@/lib/crypto";
+import { getMetaConfig, probeMetaGraph, type MetaProbeResult } from "@/lib/integrations/meta";
+import { ACCOUNT_TYPE } from "@/lib/constants/integrations";
+import { MESSAGE_CHANNEL } from "@/lib/constants/messaging";
+
+const MESSAGES_FIELD = "messages";
+const REQUIRED_SCOPES = ["instagram_manage_messages", "instagram_basic", "pages_messaging", "pages_manage_metadata"];
+const PAGE_SUBSCRIBED_FIELDS = "leadgen,messages,messaging_postbacks,message_echoes";
+
+export interface InstagramAccountDiagnosis {
+  account: string;
+  status: string;
+  igAccountId: string | null;
+  pageId: string | null;
+  pageName: string | null;
+  checks: Record<string, unknown>;
+  problems: string[];
+}
+
+export interface InstagramDiagnosis {
+  appConfigured: boolean;
+  instagramMessagesInCrm: number;
+  lastInstagramMessageAt: string | null;
+  accounts: InstagramAccountDiagnosis[];
+}
+
+interface SubscribedApp {
+  id?: string;
+  name?: string;
+  subscribed_fields?: string[];
+}
+
+interface DebugTokenData {
+  is_valid?: boolean;
+  scopes?: string[];
+  granular_scopes?: { scope: string; target_ids?: string[] }[];
+  error?: { message?: string };
+}
+
+const dataOf = <T>(result: MetaProbeResult): T | null => (result.ok ? (result.data as T) : null);
+
+/**
+ * Revisa, cuenta por cuenta, todo lo que Meta exige para entregar mensajes de Instagram a la bandeja de una marca:
+ * token válido y con permisos, Página suscrita a la app con el campo `messages`, y acceso real a las conversaciones.
+ * Con `fix` vuelve a suscribir la Página. Nunca devuelve tokens.
+ */
+export async function diagnoseInstagramMessaging(
+  organizationId: string,
+  clientId: string,
+  fix: boolean
+): Promise<InstagramDiagnosis> {
+  const config = getMetaConfig();
+  const [accounts, instagramMessagesInCrm, lastMessage] = await Promise.all([
+    prisma.connectedAccount.findMany({
+      where: {
+        organizationId,
+        clientId,
+        accountType: { in: [ACCOUNT_TYPE.INSTAGRAM_BUSINESS, ACCOUNT_TYPE.FACEBOOK_PAGE] },
+      },
+      select: { accountName: true, accountType: true, externalId: true, status: true, accessTokenEnc: true, metadataJson: true },
+    }),
+    prisma.message.count({ where: { organizationId, clientId, channel: MESSAGE_CHANNEL.INSTAGRAM } }),
+    prisma.message.findFirst({
+      where: { organizationId, clientId, channel: MESSAGE_CHANNEL.INSTAGRAM },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    }),
+  ]);
+
+  const pages = accounts.filter((account) => account.accountType === ACCOUNT_TYPE.FACEBOOK_PAGE);
+  const igAccounts = accounts.filter((account) => account.accountType === ACCOUNT_TYPE.INSTAGRAM_BUSINESS);
+  const results: InstagramAccountDiagnosis[] = [];
+
+  for (const ig of igAccounts) {
+    const problems: string[] = [];
+    const checks: Record<string, unknown> = {};
+    let pageId: string | null = null;
+    try {
+      pageId = JSON.parse(ig.metadataJson || "{}").pageId ?? null;
+    } catch {
+      pageId = null;
+    }
+    const page = pages.find((candidate) => candidate.externalId === pageId) ?? null;
+    const diagnosis: InstagramAccountDiagnosis = {
+      account: ig.accountName,
+      status: ig.status,
+      igAccountId: ig.externalId,
+      pageId,
+      pageName: page?.accountName ?? null,
+      checks,
+      problems,
+    };
+    results.push(diagnosis);
+
+    if (!pageId) problems.push("La cuenta no tiene guardada su Página de Facebook: reconecta Meta en Conexiones.");
+    if (!page) problems.push("La Página de Facebook enlazada no está asignada a esta marca en Conexiones.");
+
+    let token: string;
+    try {
+      token = decryptSecret(ig.accessTokenEnc || "");
+    } catch {
+      problems.push("No se pudo leer el token guardado: reconecta Meta en Conexiones.");
+      continue;
+    }
+    if (!pageId || !ig.externalId) continue;
+
+    // 1. Token: validez y permisos concedidos.
+    if (config) {
+      const debug = await probeMetaGraph("debug_token", {
+        input_token: token,
+        access_token: `${config.appId}|${config.appSecret}`,
+      });
+      const data = dataOf<{ data?: DebugTokenData }>(debug)?.data;
+      if (!debug.ok || !data) {
+        checks.token = debug.ok ? "sin datos" : debug.error;
+        problems.push("No se pudo validar el token con Meta.");
+      } else {
+        const scopes = data.scopes ?? [];
+        const missing = REQUIRED_SCOPES.filter((scope) => !scopes.includes(scope));
+        const messageTargets = data.granular_scopes?.find((item) => item.scope === "instagram_manage_messages")?.target_ids;
+        checks.token = {
+          valid: Boolean(data.is_valid),
+          missingScopes: missing,
+          // Sin target_ids el permiso vale para todas las cuentas; con lista, la cuenta debe estar incluida.
+          messagesPermissionCoversThisAccount: messageTargets ? messageTargets.includes(ig.externalId) : true,
+        };
+        if (!data.is_valid) problems.push(`El token ya no es válido (${data.error?.message ?? "expirado"}): reconecta Meta.`);
+        if (missing.length > 0) problems.push(`Faltan permisos en el token: ${missing.join(", ")}. Reconecta Meta y acéptalos todos.`);
+        if (messageTargets && !messageTargets.includes(ig.externalId)) {
+          problems.push("Al conectar Meta no se marcó esta cuenta de Instagram para el permiso de mensajes: reconecta y selecciónala.");
+        }
+      }
+    }
+
+    // 2. La Página enlazada debe estar suscrita a la app con el campo messages.
+    if (fix) {
+      checks.pageSubscribeAttempt = await probeMetaGraph(
+        `${pageId}/subscribed_apps`,
+        { subscribed_fields: PAGE_SUBSCRIBED_FIELDS, access_token: token },
+        "POST"
+      );
+    }
+    const subscribed = await probeMetaGraph(`${pageId}/subscribed_apps`, { access_token: token });
+    const apps = dataOf<{ data?: SubscribedApp[] }>(subscribed)?.data ?? [];
+    const ownApp = config ? apps.find((app) => app.id === config.appId) : apps[0];
+    checks.pageSubscription = subscribed.ok
+      ? { apps: apps.map((app) => ({ name: app.name, fields: app.subscribed_fields })), thisAppSubscribed: Boolean(ownApp) }
+      : subscribed.error;
+    if (!subscribed.ok) problems.push(`No se pudo leer la suscripción de la Página: ${subscribed.error}`);
+    else if (!ownApp) problems.push("La Página no está suscrita a la app del CRM: abre este diagnóstico con &fix=1 para suscribirla.");
+    else if (!ownApp.subscribed_fields?.includes(MESSAGES_FIELD)) {
+      problems.push("La Página está suscrita pero sin el campo messages: abre este diagnóstico con &fix=1.");
+    }
+
+    // 3. Acceso real a las conversaciones de Instagram (falla si la cuenta no permite el acceso a mensajes).
+    const conversations = await probeMetaGraph(`${pageId}/conversations`, {
+      platform: "instagram",
+      fields: "id,updated_time",
+      limit: "5",
+      access_token: token,
+    });
+    const list = dataOf<{ data?: { updated_time?: string }[] }>(conversations)?.data ?? [];
+    checks.instagramConversations = conversations.ok
+      ? { count: list.length, latest: list[0]?.updated_time ?? null }
+      : { error: conversations.error, code: conversations.code };
+    if (!conversations.ok) {
+      problems.push(
+        `Meta no deja leer los mensajes de Instagram: "${conversations.error}". Suele ser que la cuenta no tiene activado ` +
+          `"Permitir acceso a los mensajes" o que quien conectó Meta no tiene acceso de mensajes a esta cuenta.`
+      );
+    } else if (list.length === 0) {
+      problems.push(
+        'Meta responde sin conversaciones: o la cuenta no tiene mensajes directos, o falta activar "Permitir acceso a los mensajes" en Instagram.'
+      );
+    }
+
+    // 4. La cuenta de Instagram responde con este token.
+    const profile = await probeMetaGraph(ig.externalId, { fields: "username", access_token: token });
+    checks.instagramProfile = profile.ok ? profile.data : profile.error;
+    if (!profile.ok) problems.push(`Meta no deja leer la cuenta de Instagram: ${profile.error}`);
+  }
+
+  return {
+    appConfigured: Boolean(config),
+    instagramMessagesInCrm,
+    lastInstagramMessageAt: lastMessage?.createdAt.toISOString() ?? null,
+    accounts: results,
+  };
+}

@@ -69,6 +69,30 @@ function graphUrl(path: string, params: Record<string, string>) {
   return url.toString();
 }
 
+export interface MetaProbeResult {
+  ok: boolean;
+  data?: unknown;
+  error?: string;
+  code?: number;
+}
+
+/** Consulta de diagnóstico a Graph API: nunca lanza, devuelve la respuesta o el mensaje de error tal como lo da Meta. */
+export async function probeMetaGraph(
+  path: string,
+  params: Record<string, string>,
+  method: "GET" | "POST" = "GET"
+): Promise<MetaProbeResult> {
+  try {
+    return { ok: true, data: await graphFetch<unknown>(graphUrl(path, params), { method }) };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Error desconocido",
+      code: error instanceof MetaApiError ? error.code : undefined,
+    };
+  }
+}
+
 /** Recorre la paginación cursor-based de Graph API. */
 async function graphFetchAll<T = any>(path: string, params: Record<string, string>): Promise<T[]> {
   const items: T[] = [];

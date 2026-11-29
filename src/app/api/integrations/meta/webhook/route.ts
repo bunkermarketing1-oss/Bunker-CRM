@@ -80,6 +80,15 @@ export async function POST(req: NextRequest) {
     const leadEventsCount = leadgenOutcome.status === "fulfilled" ? leadgenOutcome.value.length : 0;
     const messagesCount = messagingOutcome.status === "fulfilled" ? messagingOutcome.value.processed : 0;
 
+    // Rastro para diagnosticar Instagram: si esta línea no aparece tras un mensaje de prueba, Meta no lo está enviando.
+    if (payload.object === "instagram") {
+      console.warn("Webhook de Instagram recibido", {
+        entries: payload.entry?.length ?? 0,
+        processed: messagesCount,
+        errors: messagingOutcome.status === "fulfilled" ? messagingOutcome.value.errors.length : 1,
+      });
+    }
+
     return NextResponse.json({
       success: true,
       leadEventsReceived: leadEventsCount,
