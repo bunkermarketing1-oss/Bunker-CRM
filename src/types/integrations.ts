@@ -54,3 +54,21 @@ export interface UnassignedAccountOption {
   externalId: string | null;
   providerName: string;
 }
+
+/** Resultado del diagnóstico de mensajes de Instagram de una marca (GET /api/integrations/meta/diagnose). */
+export interface InstagramAccountDiagnosis {
+  account: string;
+  status: string;
+  igAccountId: string | null;
+  pageId: string | null;
+  pageName: string | null;
+  checks: Record<string, unknown>;
+  problems: string[];
+}
+
+export interface InstagramDiagnosis {
+  appConfigured: boolean;
+  instagramMessagesInCrm: number;
+  lastInstagramMessageAt: string | null;
+  accounts: InstagramAccountDiagnosis[];
+}

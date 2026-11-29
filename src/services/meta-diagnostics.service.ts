@@ -1,29 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { decryptSecret } from "@/lib/crypto";
 import { getMetaConfig, probeMetaGraph, type MetaProbeResult } from "@/lib/integrations/meta";
-import { ACCOUNT_TYPE } from "@/lib/constants/integrations";
+import { ACCOUNT_TYPE, META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS } from "@/lib/constants/integrations";
 import { MESSAGE_CHANNEL } from "@/lib/constants/messaging";
+import type { InstagramAccountDiagnosis, InstagramDiagnosis } from "@/types/integrations";
 
 const MESSAGES_FIELD = "messages";
 const REQUIRED_SCOPES = ["instagram_manage_messages", "instagram_basic", "pages_messaging", "pages_manage_metadata"];
 const PAGE_SUBSCRIBED_FIELDS = "leadgen,messages,messaging_postbacks,message_echoes";
-
-export interface InstagramAccountDiagnosis {
-  account: string;
-  status: string;
-  igAccountId: string | null;
-  pageId: string | null;
-  pageName: string | null;
-  checks: Record<string, unknown>;
-  problems: string[];
-}
-
-export interface InstagramDiagnosis {
-  appConfigured: boolean;
-  instagramMessagesInCrm: number;
-  lastInstagramMessageAt: string | null;
-  accounts: InstagramAccountDiagnosis[];
-}
 
 interface SubscribedApp {
   id?: string;
@@ -154,20 +138,24 @@ export async function diagnoseInstagramMessaging(
     }
 
     // 3. Acceso real a las conversaciones de Instagram (falla si la cuenta no permite el acceso a mensajes).
-    const conversations = await probeMetaGraph(`${pageId}/conversations`, {
-      platform: "instagram",
-      fields: "id,updated_time",
-      limit: "5",
-      access_token: token,
-    });
+    const startedAt = Date.now();
+    const conversations = await probeMetaGraph(
+      `${pageId}/conversations`,
+      { platform: "instagram", fields: "id,updated_time", limit: "3", access_token: token },
+      "GET",
+      META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS
+    );
+    const seconds = Math.round((Date.now() - startedAt) / 1000);
     const list = dataOf<{ data?: { updated_time?: string }[] }>(conversations)?.data ?? [];
     checks.instagramConversations = conversations.ok
-      ? { count: list.length, latest: list[0]?.updated_time ?? null }
-      : { error: conversations.error, code: conversations.code };
+      ? { count: list.length, latest: list[0]?.updated_time ?? null, seconds }
+      : { error: conversations.error, code: conversations.code, seconds };
     if (!conversations.ok) {
       problems.push(
-        `Meta no deja leer los mensajes de Instagram: "${conversations.error}". Suele ser que la cuenta no tiene activado ` +
-          `"Permitir acceso a los mensajes" o que quien conectó Meta no tiene acceso de mensajes a esta cuenta.`
+        conversations.code === undefined
+          ? `Meta tardó más de ${seconds} s en devolver las conversaciones de Instagram y se cortó la consulta ("${conversations.error}").`
+          : `Meta no deja leer los mensajes de Instagram: "${conversations.error}". Suele ser que la cuenta no tiene activado ` +
+              `"Permitir acceso a los mensajes" o que quien conectó Meta no tiene acceso de mensajes a esta cuenta.`
       );
     } else if (list.length === 0) {
       problems.push(

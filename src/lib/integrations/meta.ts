@@ -3,7 +3,7 @@
  * Docs: https://developers.facebook.com/docs/marketing-apis
  */
 
-import { META_GRAPH_TIMEOUT_MS } from "@/lib/constants/integrations";
+import { META_GRAPH_TIMEOUT_MS, META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS } from "@/lib/constants/integrations";
 import { resolveAppBaseUrl, sanitizeHost } from "@/lib/url";
 
 // Se reexporta para que la ruta del webhook siga importando todo lo de Meta desde aquí.
@@ -51,10 +51,10 @@ export function getMetaConfig(req?: Request | null) {
   };
 }
 
-async function graphFetch<T = any>(url: string, init?: RequestInit): Promise<T> {
+async function graphFetch<T = any>(url: string, init?: RequestInit, timeoutMs: number = META_GRAPH_TIMEOUT_MS): Promise<T> {
   // Sin timeout un Graph colgado retiene el webhook (Meta reintenta) o agota el maxDuration
   // del cron; al abortar, el error deja el evento en `failed` y el cron lo reintenta.
-  const res = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(META_GRAPH_TIMEOUT_MS) });
+  const res = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || json.error) {
     // Código 190 = token inválido o expirado
@@ -80,10 +80,11 @@ export interface MetaProbeResult {
 export async function probeMetaGraph(
   path: string,
   params: Record<string, string>,
-  method: "GET" | "POST" = "GET"
+  method: "GET" | "POST" = "GET",
+  timeoutMs: number = META_GRAPH_TIMEOUT_MS
 ): Promise<MetaProbeResult> {
   try {
-    return { ok: true, data: await graphFetch<unknown>(graphUrl(path, params), { method }) };
+    return { ok: true, data: await graphFetch<unknown>(graphUrl(path, params), { method }, timeoutMs) };
   } catch (error) {
     return {
       ok: false,
@@ -370,7 +371,9 @@ export async function listPageConversations(
     if (platform) params.platform = platform;
 
     const res = await graphFetch<{ data?: MetaPageConversation[] }>(
-      graphUrl(`${pageId}/conversations`, params)
+      graphUrl(`${pageId}/conversations`, params),
+      undefined,
+      isInstagram ? META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS : META_GRAPH_TIMEOUT_MS
     );
     if (res.data && res.data.length > 0) return res.data;
   } catch (err) {

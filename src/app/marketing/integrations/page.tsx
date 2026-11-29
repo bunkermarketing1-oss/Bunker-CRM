@@ -27,6 +27,7 @@ import { TwilioEnvStatusCard } from "@/components/integrations/TwilioEnvStatusCa
 import type { TwilioEnvStatus } from "@/types/integrations";
 import { ConnectSocialAccountModal } from "@/components/modals/ConnectSocialAccountModal";
 import { PageLeadgenStatus } from "@/components/integrations/PageLeadgenStatus";
+import { InstagramDiagnosisCard } from "@/components/integrations/InstagramDiagnosisCard";
 import { ClientOnboardingWizardModal } from "@/components/modals/ClientOnboardingWizardModal";
 import { SocialNetworkIcon } from "@/components/common/SocialNetworkIcon";
 
@@ -535,6 +536,8 @@ function IntegrationsPageContent() {
           <span>{feedback.message}</span>
         </div>
       )}
+
+      {activeClient && <InstagramDiagnosisCard clientId={activeClient.id} />}
 
       {/* Selector de vista: solo en el portafolio de la agencia. Dentro de una marca se ve únicamente lo de esa marca:
           la lista de todas las empresas y las llaves de las plataformas no le pertenecen. */}
