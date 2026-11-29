@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/context/ThemeContext";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { ROUTES } from "@/lib/constants/routes";
 import { inter } from "@/lib/fonts";
+import { useReloadOnStaleBuild } from "@/hooks/useReloadOnStaleBuild";
 
 export default function RootLayout({
   children,
@@ -16,6 +17,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  useReloadOnStaleBuild();
   const isStandalonePage =
     pathname === ROUTES.LOGIN ||
     pathname === ROUTES.PRIVACY ||
