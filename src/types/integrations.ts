@@ -67,6 +67,8 @@ export interface InstagramAccountDiagnosis {
 }
 
 export interface InstagramDiagnosis {
+  /** Últimos avisos de Instagram que Meta envió al CRM para esta marca. */
+  recentInstagramWebhooks?: Record<string, unknown>[];
   appConfigured: boolean;
   instagramMessagesInCrm: number;
   lastInstagramMessageAt: string | null;

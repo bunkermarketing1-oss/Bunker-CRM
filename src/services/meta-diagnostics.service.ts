@@ -3,6 +3,7 @@ import { decryptSecret } from "@/lib/crypto";
 import { getMetaConfig, probeMetaGraph, type MetaProbeResult } from "@/lib/integrations/meta";
 import { ACCOUNT_TYPE, META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS } from "@/lib/constants/integrations";
 import { MESSAGE_CHANNEL } from "@/lib/constants/messaging";
+import { INSTAGRAM_WEBHOOK_TRACE_ACTION } from "@/services/meta-messaging.service";
 import type { InstagramAccountDiagnosis, InstagramDiagnosis } from "@/types/integrations";
 
 const MESSAGES_FIELD = "messages";
@@ -15,11 +16,25 @@ interface SubscribedApp {
   subscribed_fields?: string[];
 }
 
+interface ConversationSummary {
+  updated_time?: string;
+  participants?: { data?: { username?: string }[] };
+  messages?: { data?: { created_time?: string; from?: { username?: string } }[] };
+}
+
 interface DebugTokenData {
   is_valid?: boolean;
   scopes?: string[];
   granular_scopes?: { scope: string; target_ids?: string[] }[];
   error?: { message?: string };
+}
+
+function safeParse(json: string | null): Record<string, unknown> {
+  try {
+    return JSON.parse(json || "{}");
+  } catch {
+    return {};
+  }
 }
 
 const dataOf = <T>(result: MetaProbeResult): T | null => (result.ok ? (result.data as T) : null);
@@ -182,13 +197,46 @@ export async function diagnoseInstagramMessaging(
       );
     }
 
+    // Qué conversaciones entrega Meta ahora mismo (quién y cuándo, sin el texto) y qué avisos recibió el CRM.
+    if (conversations.ok && list.length > 0) {
+      const detail = await probeMetaGraph(
+        `${pageId}/conversations`,
+        {
+          platform: "instagram",
+          fields: "updated_time,participants{username},messages.limit(1){created_time,from}",
+          limit: "10",
+          access_token: token,
+        },
+        "GET",
+        META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS
+      );
+      checks.conversationsFromMeta = detail.ok
+        ? (dataOf<{ data?: ConversationSummary[] }>(detail)?.data ?? []).map((conversation) => ({
+            with: (conversation.participants?.data ?? []).map((participant) => participant.username).filter(Boolean),
+            updated: conversation.updated_time,
+            lastMessageFrom: conversation.messages?.data?.[0]?.from?.username ?? null,
+            lastMessageAt: conversation.messages?.data?.[0]?.created_time ?? null,
+          }))
+        : { error: detail.error, code: detail.code };
+    }
+
     // 4. La cuenta de Instagram responde con este token.
     const profile = await probeMetaGraph(ig.externalId, { fields: "username", access_token: token });
     checks.instagramProfile = profile.ok ? profile.data : profile.error;
     if (!profile.ok) problems.push(`Meta no deja leer la cuenta de Instagram: ${profile.error}`);
   }
 
+  const webhookTraces = await prisma.auditLog.findMany({
+    where: { organizationId, action: INSTAGRAM_WEBHOOK_TRACE_ACTION },
+    orderBy: { createdAt: "desc" },
+    take: 10,
+    select: { createdAt: true, detailsJson: true },
+  });
+
   return {
+    recentInstagramWebhooks: webhookTraces
+      .map((trace): Record<string, unknown> => ({ at: trace.createdAt.toISOString(), ...safeParse(trace.detailsJson) }))
+      .filter((trace) => trace.clientId === clientId),
     appConfigured: Boolean(config),
     instagramMessagesInCrm,
     lastInstagramMessageAt: lastMessage?.createdAt.toISOString() ?? null,

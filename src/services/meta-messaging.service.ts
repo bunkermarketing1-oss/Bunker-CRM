@@ -682,3 +682,42 @@ export async function syncConnectedPageConversations(connectedAccountId: string)
 
   return { synced: convs.length, messages: importedMsgs };
 }
+
+export const INSTAGRAM_WEBHOOK_TRACE_ACTION = "instagram_webhook_received";
+
+/**
+ * Deja constancia en la auditoría de cada aviso de Instagram recibido (sin el texto de los mensajes): cuántos venían,
+ * de qué remitentes y si se guardaron. Es la prueba para distinguir "Meta no lo envió" de "el CRM lo rechazó".
+ */
+export async function recordInstagramWebhookTrace(payload: MetaWebhookPayload, outcome: ProcessMessagingResult) {
+  for (const entry of payload.entry || []) {
+    const account = await prisma.connectedAccount.findFirst({
+      where: { externalId: entry.id, accountType: ACCOUNT_TYPE.INSTAGRAM_BUSINESS },
+      select: { id: true, organizationId: true, clientId: true, accountName: true },
+    });
+    if (!account) {
+      console.warn("Webhook de Instagram de una cuenta que no está conectada en el CRM", { entryId: entry.id });
+      continue;
+    }
+    await prisma.auditLog.create({
+      data: {
+        organizationId: account.organizationId,
+        action: INSTAGRAM_WEBHOOK_TRACE_ACTION,
+        entityType: "ConnectedAccount",
+        entityId: account.id,
+        detailsJson: JSON.stringify({
+          account: account.accountName,
+          clientId: account.clientId,
+          items: (entry.messaging || []).map((item) => ({
+            sender: item.sender?.id,
+            isEcho: Boolean(item.message?.is_echo),
+            hasMessage: Boolean(item.message?.mid),
+          })),
+          processed: outcome.processed,
+          skipped: outcome.skipped,
+          errors: outcome.errors,
+        }),
+      },
+    });
+  }
+}

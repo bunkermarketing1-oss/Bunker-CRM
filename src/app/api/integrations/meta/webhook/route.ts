@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { verifyMetaSignature, type MetaWebhookPayload } from "@/lib/integrations/meta";
 import { processMetaLeadEvent, recordLeadgenEvents } from "@/services/meta-leads.service";
-import { processMetaMessaging } from "@/services/meta-messaging.service";
+import { processMetaMessaging, recordInstagramWebhookTrace } from "@/services/meta-messaging.service";
 import { processWhatsAppWebhook } from "@/services/whatsapp-messaging.service";
 import { WHATSAPP_WEBHOOK_OBJECT } from "@/lib/constants/integrations";
 
@@ -80,13 +80,15 @@ export async function POST(req: NextRequest) {
     const leadEventsCount = leadgenOutcome.status === "fulfilled" ? leadgenOutcome.value.length : 0;
     const messagesCount = messagingOutcome.status === "fulfilled" ? messagingOutcome.value.processed : 0;
 
-    // Rastro para diagnosticar Instagram: si esta línea no aparece tras un mensaje de prueba, Meta no lo está enviando.
+    // Rastro para diagnosticar Instagram: cada aviso de Meta queda en la auditoría de la organización. Si tras un
+    // mensaje de prueba no hay registro, Meta no lo envió; si lo hay con errores, el fallo está en el CRM.
     if (payload.object === "instagram") {
-      console.warn("Webhook de Instagram recibido", {
-        entries: payload.entry?.length ?? 0,
-        processed: messagesCount,
-        errors: messagingOutcome.status === "fulfilled" ? messagingOutcome.value.errors.length : 1,
-      });
+      await recordInstagramWebhookTrace(
+        payload,
+        messagingOutcome.status === "fulfilled"
+          ? messagingOutcome.value
+          : { processed: 0, skipped: 0, errors: [String(messagingOutcome.reason)] }
+      ).catch((traceError) => console.error("No se pudo registrar el rastro del webhook de Instagram:", traceError));
     }
 
     return NextResponse.json({
