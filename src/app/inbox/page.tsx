@@ -616,6 +616,17 @@ function UnifiedInboxPageContent() {
     [activeChannel, activeClientId, debouncedSearch, isClient]
   );
 
+  // Cada marca es un mundo: al cambiar de marca se vacía todo lo cargado (chats, contadores, selección) para que
+  // nunca se vea ni un instante lo de la marca anterior. Va antes de la carga para ejecutarse primero.
+  useEffect(() => {
+    setConversations([]);
+    setStats({ total: 0, unread: 0, whatsapp: 0, messenger: 0, instagram: 0, sms: 0, comments: 0 });
+    setSelectedConvId(null);
+    setSearchMatchIds(null);
+    setClients([]);
+    setAdvisors([]);
+  }, [activeClientId]);
+
   // Carga inicial ultra rápida desde base de datos y sondeo periódico en segundo plano
   useEffect(() => {
     fetchInbox(false, false);
@@ -1052,9 +1063,6 @@ function UnifiedInboxPageContent() {
   };
 
   const needsBrand = !isClient && activeClientId === "all";
-  useEffect(() => {
-    if (needsBrand) setConversations([]);
-  }, [needsBrand]);
 
   // Aviso de chats sin atender: reloj de caricatura abajo a la derecha, con sonido al aparecer, cuando entra uno nuevo y como recordatorio.
   const unattended = useMemo(() => findUnattendedChats(conversations, now), [conversations, now]);
