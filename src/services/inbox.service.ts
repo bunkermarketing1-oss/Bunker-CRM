@@ -28,9 +28,13 @@ interface GetInboxOptions {
  * Obtiene las conversaciones y estadísticas de la bandeja de entrada omnicanal
  * filtradas estrictamente por organización y cliente (multi-tenant).
  */
-// Control de auto-sincronización periódica por organización y cliente (mínimo 15s entre llamadas a Meta)
+// Auto-sincronización con Meta por organización y marca: como red de seguridad cada 5 minutos. Los mensajes nuevos
+// llegan al instante por webhook y la bandeja siempre se lee de la base de datos, así que recargar no pierde nada.
 const clientLastSyncMap = new Map<string, number>();
-const AUTO_SYNC_COOLDOWN_MS = 20000;
+const AUTO_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
+// Conversaciones que arma la lista y tope de mensajes leídos para armarlas.
+const INBOX_MAX_CONVERSATIONS = 400;
+const INBOX_MAX_MESSAGES = 6000;
 
 export async function getInboxConversations(
   organizationId: string,
@@ -58,7 +62,7 @@ export async function getInboxConversations(
     },
   });
 
-  // 2. Sincronizar páginas conectadas (bajo demanda o auto-sync cada 15s por cliente)
+  // 2. Sincronizar páginas conectadas (bajo demanda o auto-sync cada 5 min por marca)
   const now = Date.now();
   const syncKey = `${organizationId}_${targetClientId || "all"}`;
   if (triggerSync) {
@@ -161,10 +165,25 @@ export async function getInboxConversations(
     messageWhere.AND = andConditions;
   }
 
-  const dbMessages = await prisma.message.findMany({
+  // La lista se arma por conversaciones, no por "los últimos N mensajes": un contacto que escribe mucho (o una
+  // sincronización masiva) ya no empuja fuera de la bandeja a las demás conversaciones. Se toman las más recientes
+  // y se leen los mensajes desde la última actividad de la más antigua de ellas.
+  const recentConversations = await prisma.message.groupBy({
+    by: ["channel", "leadId", "recipient"],
     where: messageWhere,
+    _max: { createdAt: true },
+    orderBy: { _max: { createdAt: "desc" } },
+    take: INBOX_MAX_CONVERSATIONS,
+  });
+  const oldestActivity = recentConversations.reduce<Date | null>((oldest, group) => {
+    const last = group._max.createdAt;
+    return last && (!oldest || last < oldest) ? last : oldest;
+  }, null);
+
+  const dbMessages = await prisma.message.findMany({
+    where: oldestActivity ? { ...messageWhere, createdAt: { gte: oldestActivity } } : messageWhere,
     orderBy: { createdAt: "desc" },
-    take: Math.max(limit, 1000),
+    take: Math.max(limit, INBOX_MAX_MESSAGES),
     include: {
       client: { select: { id: true, name: true } },
       lead: {
