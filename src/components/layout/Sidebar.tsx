@@ -147,6 +147,9 @@ function SidebarContent({ isOpen, onClose }: SidebarProps) {
     };
   }, [isDropdownOpen]);
 
+  // La marca elegida ya se ve arriba, en el botón del selector: en la lista solo van las demás.
+  const otherClients = useMemo(() => clients.filter((c) => c.id !== selectedClientId), [clients, selectedClientId]);
+
   const selectedClient = useMemo(() => {
     if (selectedClientId === "all") return null;
     return clients.find((c) => c.id === selectedClientId) || null;
@@ -301,32 +304,34 @@ function SidebarContent({ isOpen, onClose }: SidebarProps) {
             {/* Dropdown Menu de selección */}
             {isDropdownOpen && (
               <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-[#EAECF0] rounded-xl shadow-xl p-1.5 max-h-60 overflow-y-auto space-y-0.5">
-                <div className="px-2 py-1 text-[10px] font-semibold text-[#98A2B3] uppercase">
-                  Agencia Bunker
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleSelectClient("all")}
-                  className={`w-full text-left flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
-                    selectedClientId === "all"
-                      ? "bg-amber-50 text-amber-900 font-semibold"
-                      : "text-[#344054] hover:bg-[#F8F9FA]"
-                  }`}
-                >
-                  <span className="truncate flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-amber-500" />
-                    Bunker Marketing Agency
-                  </span>
-                  {selectedClientId === "all" && <Check className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
-                </button>
+                {selectedClientId !== "all" && (
+                  <div className="px-2 py-1 text-[10px] font-semibold text-[#98A2B3] uppercase">Agencia Bunker</div>
+                )}
+                {selectedClientId !== "all" && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectClient("all")}
+                    className={`w-full text-left flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
+                      selectedClientId === "all"
+                        ? "bg-amber-50 text-amber-900 font-semibold"
+                        : "text-[#344054] hover:bg-[#F8F9FA]"
+                    }`}
+                  >
+                    <span className="truncate flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      Bunker Marketing Agency
+                    </span>
+                    {selectedClientId === "all" && <Check className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
+                  </button>
+                )}
 
-                {clients.length > 0 && (
+                {otherClients.length > 0 && (
                   <>
                     <div className="border-t border-[#F2F4F7] my-1" />
                     <div className="px-2 py-0.5 text-[9px] font-semibold text-[#98A2B3] uppercase">
-                      Clientes y Marcas ({clients.length})
+                      Clientes y Marcas ({otherClients.length})
                     </div>
-                    {clients.map((c) => (
+                    {otherClients.map((c) => (
                       <button
                         key={c.id}
                         type="button"
