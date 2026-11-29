@@ -115,6 +115,7 @@ export function middleware(request: NextRequest) {
   // 4. For private CRM / app pages
   const isProtectedPath =
     pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/inbox") ||
     pathname.startsWith("/crm") ||
     pathname.startsWith("/marketing") ||
     pathname.startsWith("/messaging") ||
