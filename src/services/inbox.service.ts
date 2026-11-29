@@ -35,6 +35,24 @@ const AUTO_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
 // Mensajes más recientes que se leen (por el índice de fecha, es instantáneo) para armar la lista.
 const INBOX_MAX_MESSAGES = 3000;
 
+const MESSAGE_INCLUDE = {
+  client: { select: { id: true, name: true } },
+  lead: {
+    select: {
+      id: true,
+      name: true,
+      phone: true,
+      email: true,
+      status: true,
+      avatarUrl: true,
+      clientId: true,
+      client: { select: { id: true, name: true } },
+      ownerId: true,
+      owner: { select: { id: true, name: true, email: true } },
+    },
+  },
+} satisfies Prisma.MessageInclude;
+
 export async function getInboxConversations(
   organizationId: string,
   targetClientId: string | null,
@@ -139,15 +157,6 @@ export async function getInboxConversations(
 
   const andConditions: Prisma.MessageWhereInput[] = [];
 
-  if (targetClientId) {
-    andConditions.push({
-      OR: [
-        { clientId: targetClientId },
-        { lead: { is: { clientId: targetClientId } } },
-      ],
-    });
-  }
-
   if (cleanSearch) {
     andConditions.push({
       OR: [
@@ -164,28 +173,41 @@ export async function getInboxConversations(
     messageWhere.AND = andConditions;
   }
 
-  const dbMessages = await prisma.message.findMany({
-    where: messageWhere,
-    orderBy: { createdAt: "desc" },
-    take: Math.max(limit, INBOX_MAX_MESSAGES),
-    include: {
-      client: { select: { id: true, name: true } },
-      lead: {
-        select: {
-          id: true,
-          name: true,
-          phone: true,
-          email: true,
-          status: true,
-          avatarUrl: true,
-          clientId: true,
-          client: { select: { id: true, name: true } },
-          ownerId: true,
-          owner: { select: { id: true, name: true, email: true } },
-        },
-      },
-    },
-  });
+  // Los mensajes de una marca son los suyos (clientId) más los de sus leads. Un solo filtro con "OR" sobre la relación
+  // del lead impide usar los índices y obliga a recorrer toda la tabla de mensajes (la bandeja tardaba segundos o
+  // se quedaba cargando); por eso son dos consultas indexadas que se unen aquí.
+  const brandLeadIds = targetClientId
+    ? (await prisma.lead.findMany({ where: { organizationId, clientId: targetClientId }, select: { id: true } })).map(
+        (lead) => lead.id
+      )
+    : [];
+  const findScopedMessages = async (where: Prisma.MessageWhereInput, take: number) => {
+    if (!targetClientId) {
+      return prisma.message.findMany({ where, orderBy: { createdAt: "desc" }, take, include: MESSAGE_INCLUDE });
+    }
+    const [own, ofLeads] = await Promise.all([
+      prisma.message.findMany({
+        where: { ...where, clientId: targetClientId },
+        orderBy: { createdAt: "desc" },
+        take,
+        include: MESSAGE_INCLUDE,
+      }),
+      brandLeadIds.length > 0
+        ? prisma.message.findMany({
+            where: { ...where, leadId: { in: brandLeadIds } },
+            orderBy: { createdAt: "desc" },
+            take,
+            include: MESSAGE_INCLUDE,
+          })
+        : Promise.resolve([]),
+    ]);
+    const unique = new Map([...own, ...ofLeads].map((message) => [message.id, message]));
+    return Array.from(unique.values())
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, take);
+  };
+
+  const dbMessages = await findScopedMessages(messageWhere, Math.max(limit, INBOX_MAX_MESSAGES));
 
   // Si no hay mensajes y es la primera carga sin sync explícito, sincronizar si hay cuentas conectadas
   if (dbMessages.length === 0 && !triggerSync && !cleanSearch && channel === "all") {
@@ -337,31 +359,7 @@ export async function getInboxConversations(
           ? { in: [MESSAGE_CHANNEL.FACEBOOK_COMMENT, MESSAGE_CHANNEL.INSTAGRAM_COMMENT] }
           : channel;
 
-      const olderChannelMsgs = await prisma.message.findMany({
-        where: {
-          ...messageWhere,
-          channel: channelFilterCondition,
-        },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-        include: {
-          client: { select: { id: true, name: true } },
-          lead: {
-            select: {
-              id: true,
-              name: true,
-              phone: true,
-              email: true,
-              status: true,
-              avatarUrl: true,
-              clientId: true,
-              client: { select: { id: true, name: true } },
-              ownerId: true,
-              owner: { select: { id: true, name: true, email: true } },
-            },
-          },
-        },
-      });
+      const olderChannelMsgs = await findScopedMessages({ ...messageWhere, channel: channelFilterCondition }, 100);
 
       if (olderChannelMsgs.length > 0) {
         const olderChronological = [...olderChannelMsgs].reverse();
