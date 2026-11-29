@@ -1,10 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from "@/lib/constants/integrations";
 import { processTikTokLead } from "@/services/tiktok-leads.service";
 import type { TikTokLead, TikTokLeadField } from "@/lib/integrations/tiktok";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Este webhook crea leads dentro de una organización, así que no puede quedar abierto a cualquiera que conozca la
+ * dirección. Exige el secreto TIKTOK_WEBHOOK_SECRET (cabecera `x-webhook-token` o `?token=`); sin secreto configurado
+ * rechaza todo (la integración de TikTok está desconectada y así se queda cerrada hasta que se active a propósito).
+ */
+function hasValidWebhookToken(req: NextRequest): boolean {
+  const expected = process.env.TIKTOK_WEBHOOK_SECRET;
+  if (!expected) return false;
+  const given = req.headers.get("x-webhook-token") || req.nextUrl.searchParams.get("token") || "";
+  const givenBuf = Buffer.from(given);
+  const expectedBuf = Buffer.from(expected);
+  return givenBuf.length === expectedBuf.length && timingSafeEqual(givenBuf, expectedBuf);
+}
 
 /**
  * GET /api/integrations/tiktok/webhook
@@ -51,6 +66,10 @@ interface RawTikTokPayload {
  * Receptor de eventos de clientes potenciales (Lead Generation) de TikTok Ads.
  */
 export async function POST(req: NextRequest) {
+  if (!hasValidWebhookToken(req)) {
+    return NextResponse.json({ success: false, error: "No autorizado." }, { status: 401 });
+  }
+
   try {
     const body: RawTikTokPayload = await req.json().catch(() => ({}));
 
@@ -80,22 +99,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Si no se encuentra por advertiser_id exacto, buscar cualquier cuenta activa de TikTok
-    if (!account) {
-      account = await prisma.connectedAccount.findFirst({
-        where: {
-          accountType: ACCOUNT_TYPE.TIKTOK_ADVERTISER,
-          status: { not: ACCOUNT_STATUS.DISABLED },
-        },
-        select: {
-          id: true,
-          organizationId: true,
-          clientId: true,
-          accessTokenEnc: true,
-        },
-      });
-    }
-
+    // Sin cuenta exacta para ese anunciante no se adivina otra: un lead no puede caer en una organización o marca ajena.
     if (!account) {
       console.warn(`[TIKTOK_WEBHOOK] No se encontró cuenta de TikTok configurada para advertiser ${advertiserId}.`);
       return NextResponse.json({
