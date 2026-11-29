@@ -173,35 +173,29 @@ export async function getInboxConversations(
     messageWhere.AND = andConditions;
   }
 
-  // Los mensajes de una marca son los suyos (clientId) más los de sus leads. Un solo filtro con "OR" sobre la relación
-  // del lead impide usar los índices y obliga a recorrer toda la tabla de mensajes (la bandeja tardaba segundos o
-  // se quedaba cargando); por eso son dos consultas indexadas que se unen aquí.
-  const brandLeadIds = targetClientId
-    ? (await prisma.lead.findMany({ where: { organizationId, clientId: targetClientId }, select: { id: true } })).map(
-        (lead) => lead.id
-      )
-    : [];
+  // Los mensajes de una marca son los suyos (clientId) más los que quedaron sin marca pero son de leads de la marca.
+  // Un solo filtro con "OR" sobre la relación del lead impide usar los índices y obliga a recorrer toda la tabla
+  // (una marca llega a tener cientos de miles de mensajes), por eso son dos consultas indexadas que se unen aquí.
+  // La segunda solo mira los mensajes sin marca, que son poquísimos.
   const findScopedMessages = async (where: Prisma.MessageWhereInput, take: number) => {
     if (!targetClientId) {
       return prisma.message.findMany({ where, orderBy: { createdAt: "desc" }, take, include: MESSAGE_INCLUDE });
     }
-    const [own, ofLeads] = await Promise.all([
+    const [own, unbranded] = await Promise.all([
       prisma.message.findMany({
         where: { ...where, clientId: targetClientId },
         orderBy: { createdAt: "desc" },
         take,
         include: MESSAGE_INCLUDE,
       }),
-      brandLeadIds.length > 0
-        ? prisma.message.findMany({
-            where: { ...where, leadId: { in: brandLeadIds } },
-            orderBy: { createdAt: "desc" },
-            take,
-            include: MESSAGE_INCLUDE,
-          })
-        : Promise.resolve([]),
+      prisma.message.findMany({
+        where: { ...where, clientId: null, lead: { is: { clientId: targetClientId } } },
+        orderBy: { createdAt: "desc" },
+        take,
+        include: MESSAGE_INCLUDE,
+      }),
     ]);
-    const unique = new Map([...own, ...ofLeads].map((message) => [message.id, message]));
+    const unique = new Map([...own, ...unbranded].map((message) => [message.id, message]));
     return Array.from(unique.values())
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, take);
