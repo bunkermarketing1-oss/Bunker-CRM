@@ -100,7 +100,15 @@ function IntegrationsPageContent() {
     () => (activeParamId ? allClients.filter((c) => c.id === activeParamId) : allClients),
     [allClients, activeParamId]
   );
-  const activeClient = activeParamId ? clients.find((c) => c.id === activeParamId) ?? null : null;
+  // La marca activa sale de la dirección, no de la lista ya cargada: así, mientras la lista llega, la pantalla ya
+  // filtra por esa marca y nunca alcanza a mostrar las cuentas de otros negocios.
+  const activeClient = useMemo<ClientItem | null>(
+    () =>
+      activeParamId
+        ? clients.find((c) => c.id === activeParamId) ?? { id: activeParamId, name: "esta marca", status: "active" }
+        : null,
+    [clients, activeParamId]
+  );
 
   // Vista comercial vs canales (Buffer) vs técnica
   const [activeView, setActiveView] = useState<"channels" | "clients" | "platforms">("channels");
