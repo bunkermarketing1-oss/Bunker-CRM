@@ -305,7 +305,7 @@ function SidebarContent({ isOpen, onClose }: SidebarProps) {
             {isDropdownOpen && (
               <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-[#EAECF0] rounded-xl shadow-xl p-1.5 max-h-60 overflow-y-auto space-y-0.5">
                 {selectedClientId !== "all" && (
-                  <div className="px-2 py-1 text-[10px] font-semibold text-[#98A2B3] uppercase">Agencia Bunker</div>
+                  <div className="px-2 py-1 text-[10px] font-semibold text-[#98A2B3] uppercase">Agencia</div>
                 )}
                 {selectedClientId !== "all" && (
                   <button
@@ -319,7 +319,7 @@ function SidebarContent({ isOpen, onClose }: SidebarProps) {
                   >
                     <span className="truncate flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-amber-500" />
-                      Bunker Marketing Agency
+                      Vista general
                     </span>
                     {selectedClientId === "all" && <Check className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
                   </button>
