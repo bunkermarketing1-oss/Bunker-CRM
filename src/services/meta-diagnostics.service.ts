@@ -185,6 +185,24 @@ export async function diagnoseInstagramMessaging(
         }
       : { error: conversations.error, code: conversations.code, seconds, retriedSmaller };
 
+    // Si la lista no responde, se prueban vías más ligeras para saber si el problema es solo esa consulta o toda la cuenta.
+    if (isTimeout(conversations)) {
+      const quickMs = 25_000;
+      const [viaAccount, igSubscription, messenger] = await Promise.all([
+        probeMetaGraph(`${ig.externalId}/conversations`, { platform: "instagram", fields: "id", limit: "1", access_token: token }, "GET", quickMs),
+        probeMetaGraph(`${ig.externalId}/subscribed_apps`, { access_token: token }, "GET", quickMs),
+        probeMetaGraph(`${pageId}/conversations`, { platform: "messenger", fields: "id", limit: "1", access_token: token }, "GET", quickMs),
+      ]);
+      checks.lighterProbes = {
+        conversationsViaInstagramAccount: viaAccount.ok ? "responde" : viaAccount.error,
+        instagramAccountSubscribedApps: igSubscription.ok ? igSubscription.data : igSubscription.error,
+        messengerConversationsSamePage: messenger.ok ? "responde" : messenger.error,
+      };
+      if (viaAccount.ok) {
+        problems.push("Por la cuenta de Instagram directamente Meta sí responde: el CRM usará esa vía en la próxima sincronización.");
+      }
+    }
+
     // Misma consulta directamente sobre la cuenta de Instagram, por si Meta solo responde por esa vía.
     if (conversations.ok && list.length === 0) {
       const direct = await probeMetaGraph(
