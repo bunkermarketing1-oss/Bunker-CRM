@@ -26,6 +26,7 @@ export const APPOINTMENT_DURATION_OPTIONS = [
   { minutes: APPOINTMENT_SLOT_MINUTES, label: "20 minutos" },
   { minutes: APPOINTMENT_SLOT_MINUTES * 2, label: "40 minutos" },
   { minutes: APPOINTMENT_SLOT_MINUTES * 3, label: "1 hora" },
+  { minutes: APPOINTMENT_SLOT_MINUTES * 6, label: "2 horas" },
 ] as const;
 
 export const CALENDAR_VIEW = {
