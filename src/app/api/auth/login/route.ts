@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { prisma } from "@/lib/prisma";
-import { AUTH_COOKIE_NAME, AUTH_COOKIE_MAX_AGE } from "@/lib/auth";
+import {
+  AUTH_COOKIE_NAME,
+  AUTH_COOKIE_MAX_AGE,
+  REFRESH_COOKIE_NAME,
+  REFRESH_COOKIE_MAX_AGE,
+  REFRESH_COOKIE_PATH,
+} from "@/lib/auth";
+import { SESSION_MARKER_COOKIE_NAME, SESSION_MARKER_MAX_AGE } from "@/lib/constants/auth";
 import { getClientIp, peekRateLimit, registerAttempt, resetRateLimit } from "@/lib/rate-limit";
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -129,6 +136,28 @@ export async function POST(req: NextRequest) {
       maxAge: Math.min(AUTH_COOKIE_MAX_AGE, tokenLifetime),
       path: "/",
     });
+
+    // Sin esto la sesión moría a la hora de iniciar y quien estaba trabajando perdía lo que tenía sin guardar.
+    if (data.session.refresh_token) {
+      response.cookies.set({
+        name: REFRESH_COOKIE_NAME,
+        value: data.session.refresh_token,
+        httpOnly: true,
+        secure: isHttps,
+        sameSite: "lax",
+        maxAge: REFRESH_COOKIE_MAX_AGE,
+        path: REFRESH_COOKIE_PATH,
+      });
+      response.cookies.set({
+        name: SESSION_MARKER_COOKIE_NAME,
+        value: "1",
+        httpOnly: false,
+        secure: isHttps,
+        sameSite: "lax",
+        maxAge: SESSION_MARKER_MAX_AGE,
+        path: "/",
+      });
+    }
 
     return response;
   } catch (err: any) {

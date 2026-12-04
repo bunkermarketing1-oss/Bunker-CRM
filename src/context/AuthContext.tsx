@@ -1,5 +1,6 @@
 "use client";
 
+import { installSessionRefresh } from "@/lib/session-refresh";
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 
@@ -58,6 +59,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
     }
   }, []);
+
+  // Renueva la sesión por debajo para que nadie sea sacado a la hora de iniciar y pierda lo que estaba haciendo.
+  useEffect(() => installSessionRefresh(), []);
 
   useEffect(() => {
     if (pathname !== "/login") {

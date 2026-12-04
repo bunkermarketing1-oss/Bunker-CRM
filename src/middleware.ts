@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isClientRole } from "@/lib/roles";
+import { SESSION_MARKER_COOKIE_NAME } from "@/lib/constants/auth";
 
 const AUTH_COOKIE_NAME = "bunker_session";
 
@@ -87,7 +88,10 @@ export function middleware(request: NextRequest) {
 
   const sessionCookie = request.cookies.get(AUTH_COOKIE_NAME)?.value;
   const tokenPayload = sessionCookie ? getJwtPayload(sessionCookie) : null;
-  const isAuthenticated = Boolean(sessionCookie && isTokenValid(sessionCookie));
+  // Con el acceso vencido pero la sesión renovable, la página carga y el navegador pide uno nuevo (/api/auth/refresh);
+  // mandar a iniciar sesión cada hora era lo que sacaba a la gente en pleno trabajo. Las APIs siguen exigiendo token.
+  const hasRenewableSession = Boolean(request.cookies.get(SESSION_MARKER_COOKIE_NAME)?.value);
+  const isAuthenticated = Boolean(sessionCookie && isTokenValid(sessionCookie)) || hasRenewableSession;
 
   // 2. Handle root route "/"
   if (pathname === "/") {

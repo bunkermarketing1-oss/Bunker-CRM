@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AUTH_COOKIE_NAME } from "@/lib/auth";
+import { AUTH_COOKIE_NAME, REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH } from "@/lib/auth";
+import { SESSION_MARKER_COOKIE_NAME } from "@/lib/constants/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export async function GET(req: NextRequest) {
@@ -14,6 +15,24 @@ export async function GET(req: NextRequest) {
     name: AUTH_COOKIE_NAME,
     value: "",
     httpOnly: true,
+    secure: isHttps,
+    sameSite: "lax",
+    maxAge: 0,
+    path: "/",
+  });
+  response.cookies.set({
+    name: REFRESH_COOKIE_NAME,
+    value: "",
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: "lax",
+    maxAge: 0,
+    path: REFRESH_COOKIE_PATH,
+  });
+  response.cookies.set({
+    name: SESSION_MARKER_COOKIE_NAME,
+    value: "",
+    httpOnly: false,
     secure: isHttps,
     sameSite: "lax",
     maxAge: 0,
@@ -56,6 +75,24 @@ export async function POST(req: NextRequest) {
       name: AUTH_COOKIE_NAME,
       value: "",
       httpOnly: true,
+      secure: isHttps,
+      sameSite: "lax",
+      maxAge: 0,
+      path: "/",
+    });
+    response.cookies.set({
+      name: REFRESH_COOKIE_NAME,
+      value: "",
+      httpOnly: true,
+      secure: isHttps,
+      sameSite: "lax",
+      maxAge: 0,
+      path: REFRESH_COOKIE_PATH,
+    });
+    response.cookies.set({
+      name: SESSION_MARKER_COOKIE_NAME,
+      value: "",
+      httpOnly: false,
       secure: isHttps,
       sameSite: "lax",
       maxAge: 0,

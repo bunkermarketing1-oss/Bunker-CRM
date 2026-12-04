@@ -6,6 +6,11 @@ import { ROLES, isClientOwnerRole, normalizeRole, type UserRole } from "@/lib/ro
 
 export const AUTH_COOKIE_NAME = "bunker_session";
 export const AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 days in seconds
+/** Cookie con el token de renovación: permite pedir un acceso nuevo sin volver a iniciar sesión. */
+export const REFRESH_COOKIE_NAME = "bunker_refresh";
+export const REFRESH_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days in seconds
+/** El token de renovación solo viaja a las rutas de sesión, no a cada petición de la API. */
+export const REFRESH_COOKIE_PATH = "/api/auth";
 
 // Los roles viven en `lib/roles.ts` (puro, lo usa también el middleware); se re-exportan aquí
 // porque las rutas ya los importan de `@/lib/auth`.
