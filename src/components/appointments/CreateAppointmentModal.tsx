@@ -56,11 +56,25 @@ export function CreateAppointmentModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Cada vez que se abre el formulario empieza limpio: el modal queda montado entre una cita y otra, y sin esto
+  // conservaba el título, las notas y la duración de la cita anterior.
   useEffect(() => {
     if (!isOpen) return;
-    if (initialDate) setDate(initialDate);
-    if (initialTime) setTime(initialTime);
-  }, [isOpen, initialDate, initialTime]);
+    setTitle("");
+    setClientId(activeClientId || initialClientId || clients[0]?.id || "");
+    setCustomerName(initialLeadName || "");
+    setCustomerPhone(initialLeadPhone || "");
+    setDate(initialDate || "");
+    setTime(initialTime || "10:00");
+    setDurationMinutes(APPOINTMENT_SLOT_MINUTES);
+    setLocationType(APPOINTMENT_LOCATION.IN_STORE);
+    setLocationAddress("");
+    setInternalNotes("");
+    setSendConfirmationSms(true);
+    setError(null);
+    // Solo al abrir: los datos iniciales ya vienen de quien lo abre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
