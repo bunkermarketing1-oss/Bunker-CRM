@@ -19,8 +19,6 @@ import {
   Mail,
   Phone,
   Globe,
-  DollarSign,
-  Calendar,
   CheckCircle,
   AlertTriangle,
   Clock,

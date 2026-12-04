@@ -12,11 +12,8 @@ import {
   Plug,
   Radio,
   Settings,
-  Share2,
-  Sparkles,
   UserCheck,
   Users,
-  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import { ROUTES } from "@/lib/constants/routes";

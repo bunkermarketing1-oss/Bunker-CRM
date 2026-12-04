@@ -2,7 +2,7 @@
 
 import { installSessionRefresh } from "@/lib/session-refresh";
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 export interface UserProfile {
   id: string;
@@ -37,7 +37,6 @@ const AuthContext = createContext<AuthContextType>({
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const router = useRouter();
   const pathname = usePathname();
 
   const fetchCurrentUser = useCallback(async () => {

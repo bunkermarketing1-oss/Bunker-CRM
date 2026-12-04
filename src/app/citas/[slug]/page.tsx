@@ -8,14 +8,11 @@ import {
   Clock,
   MapPin,
   Phone,
-  User,
-  Mail,
   CheckCircle2,
   ShieldCheck,
   AlertCircle,
   Loader2,
   Building2,
-  ExternalLink,
 } from "lucide-react";
 import {
   APPOINTMENT_LOCATION,

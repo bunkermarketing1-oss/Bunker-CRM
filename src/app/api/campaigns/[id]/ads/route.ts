@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { requireManager } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
 import { countMetaConversions, META_GRAPH_VERSION } from "@/lib/integrations/meta";
-import { CampaignAdCreative, CampaignAdsResponse } from "@/types/campaigns";
 
 export const dynamic = "force-dynamic";
 

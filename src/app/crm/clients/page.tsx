@@ -29,7 +29,6 @@ import {
   Search,
   Edit,
   Upload,
-  Camera,
 } from "lucide-react";
 import { ClientOnboardingWizardModal } from "@/components/modals/ClientOnboardingWizardModal";
 import { emitClientsUpdated } from "@/hooks/useClientOptions";
