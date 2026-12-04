@@ -403,7 +403,11 @@ export function AppointmentsCalendarView({ blocks }: AppointmentsCalendarViewPro
       />
 
       {/* Modal de Detalle / Edición */}
+      {/* `key` por cita: el modal guarda las notas y el estado en su propio estado, que solo se inicializa al montarse.
+          Sin esto se montaba una vez con la cita vacía y las notas guardadas nunca aparecían; al pulsar Guardar se
+          enviaban vacías y borraban las que ya existían. */}
       <AppointmentDetailModal
+        key={selectedAppointment?.id ?? "none"}
         appointment={selectedAppointment}
         onClose={() => setSelectedAppointment(null)}
         onUpdate={update}
