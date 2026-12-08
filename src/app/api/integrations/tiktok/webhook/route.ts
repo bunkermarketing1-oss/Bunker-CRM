@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from "@/lib/constants/integrations";
 import { processTikTokLead } from "@/services/tiktok-leads.service";
 import type { TikTokLead, TikTokLeadField } from "@/lib/integrations/tiktok";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -155,7 +156,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("[TIKTOK_WEBHOOK] Error procesando evento de TikTok:", error);
-    const msg = error instanceof Error ? error.message : "Error interno del webhook de TikTok.";
+    const msg = publicErrorMessage(error, "Error interno del webhook de TikTok.");
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }

@@ -6,6 +6,7 @@ import { syncTikTokIntegration } from "@/lib/integrations/tiktok-sync";
 import { syncConnectedPageConversations } from "@/services/meta-messaging.service";
 import { ACCOUNT_STATUS, ACCOUNT_TYPE, INTEGRATION_PROVIDER, INTEGRATION_STATUS } from "@/lib/constants/integrations";
 import { isCommercialLicenseActive } from "@/lib/license";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export async function POST(req: NextRequest) {
   try {
@@ -98,7 +99,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Sync error:", error);
-    const message = error instanceof Error ? error.message : "Error durante la sincronización.";
+    const message = publicErrorMessage(error, "Error durante la sincronización.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

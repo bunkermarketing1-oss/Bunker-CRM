@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -136,7 +137,7 @@ export async function GET(req: NextRequest) {
       ],
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error desconocido";
+    const message = publicErrorMessage(error, "Error desconocido");
     console.error("GET /api/marketing/ai-optimizer error:", message);
     return NextResponse.json({ success: false, error: "Error al consultar campañas de marketing." }, { status: 500 });
   }
@@ -176,7 +177,7 @@ export async function POST(req: NextRequest) {
       message,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error desconocido";
+    const message = publicErrorMessage(error, "Error desconocido");
     console.error("POST /api/marketing/ai-optimizer error:", message);
     return NextResponse.json({ success: false, error: "Error al aplicar optimización." }, { status: 500 });
   }

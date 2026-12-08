@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { scopeFromUser } from "@/lib/tenant";
 import { assignLeadRoundRobin } from "@/services/round-robin.service";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     });
   } catch (error) {
     console.error(`Error en POST /api/leads/${lead.id}/round-robin:`, error);
-    const message = error instanceof Error ? error.message : "Error al procesar auto-asignación.";
+    const message = publicErrorMessage(error, "Error al procesar auto-asignación.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

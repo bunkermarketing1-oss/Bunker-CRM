@@ -6,6 +6,7 @@ import {
   updateAppointment,
   deleteAppointment,
 } from "@/services/appointments.service";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +67,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
     return NextResponse.json({ success: true, appointment });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error al actualizar la cita.";
+    const message = publicErrorMessage(error, "Error al actualizar la cita.");
     return NextResponse.json({ success: false, error: message }, { status: 400 });
   }
 }
@@ -86,7 +87,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error al eliminar la cita.";
+    const message = publicErrorMessage(error, "Error al eliminar la cita.");
     return NextResponse.json({ success: false, error: message }, { status: 400 });
   }
 }

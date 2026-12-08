@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireManager } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
 import { countMetaConversions, META_GRAPH_VERSION } from "@/lib/integrations/meta";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -283,7 +284,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
       ads,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error al obtener anuncios de la campaña.";
+    const message = publicErrorMessage(error, "Error al obtener anuncios de la campaña.");
     console.error("GET /api/campaigns/[id]/ads error:", error);
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }

@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth";
 import { scopeFromUser } from "@/lib/tenant";
 import { getTwilioConfig } from "@/lib/integrations/twilio";
 import { ensureTwilioRuntimeConfig } from "@/services/integrations.service";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +88,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     });
   } catch (error) {
     console.error(`Error al transmitir grabación de llamada ${call.id}:`, error);
-    const message = error instanceof Error ? error.message : "Error al procesar el audio de la llamada.";
+    const message = publicErrorMessage(error, "Error al procesar el audio de la llamada.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

@@ -7,6 +7,7 @@ import { deleteUser, updateUserAccess, UserAccessError } from "@/services/users.
 import { clientBelongsToOrg } from "@/lib/validation-helpers";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { Prisma } from "@prisma/client";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -250,7 +251,7 @@ export async function POST(req: NextRequest) {
     );
   } catch (error) {
     console.error("POST /api/users error:", error);
-    const message = error instanceof Error ? error.message : "Error al registrar usuario.";
+    const message = publicErrorMessage(error, "Error al registrar usuario.");
     return NextResponse.json(
       { success: false, error: message },
       { status: 500 }
@@ -363,7 +364,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
     }
     console.error("DELETE /api/users error:", error);
-    const message = error instanceof Error ? error.message : "Error al eliminar usuario.";
+    const message = publicErrorMessage(error, "Error al eliminar usuario.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { getUserAttendanceStatus } from "@/services/team-attendance.service";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, ...status });
   } catch (error) {
     console.error("GET /api/team/attendance/status error:", error);
-    const message = error instanceof Error ? error.message : "Error al obtener estado de asistencia";
+    const message = publicErrorMessage(error, "Error al obtener estado de asistencia");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

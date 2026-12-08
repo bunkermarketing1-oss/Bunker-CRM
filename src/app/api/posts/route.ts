@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireAuth } from "@/lib/auth";
 import type { Prisma } from "@prisma/client";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, posts });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error desconocido";
+    const message = publicErrorMessage(error, "Error desconocido");
     console.error("GET /api/posts error:", message);
     return NextResponse.json({ success: false, error: "Error al consultar publicaciones." }, { status: 500 });
   }
@@ -112,7 +113,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, post }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error desconocido";
+    const message = publicErrorMessage(error, "Error desconocido");
     console.error("POST /api/posts error:", message);
     return NextResponse.json({ success: false, error: "Error al crear publicación." }, { status: 500 });
   }
@@ -150,7 +151,7 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ success: true, post });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error desconocido";
+    const message = publicErrorMessage(error, "Error desconocido");
     console.error("PUT /api/posts error:", message);
     return NextResponse.json({ success: false, error: "Error al actualizar publicación." }, { status: 500 });
   }
@@ -182,7 +183,7 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ success: true, post });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error desconocido";
+    const message = publicErrorMessage(error, "Error desconocido");
     console.error("DELETE /api/posts error:", message);
     return NextResponse.json({ success: false, error: "Error al eliminar publicación." }, { status: 500 });
   }

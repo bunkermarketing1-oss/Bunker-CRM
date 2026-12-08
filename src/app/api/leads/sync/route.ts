@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { syncMetaLeads } from "@/services/meta-leads.service";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
       summary,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error desconocido al sincronizar leads.";
+    const message = publicErrorMessage(error, "Error desconocido al sincronizar leads.");
     console.error("POST /api/leads/sync error:", error);
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }

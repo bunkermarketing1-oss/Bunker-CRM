@@ -5,6 +5,7 @@ import { clientBelongsToOrg } from "@/lib/validation-helpers";
 import { INTEGRATION_PROVIDER, INTEGRATION_STATUS } from "@/lib/constants/integrations";
 import { syncMetaIntegration } from "@/lib/integrations/meta-sync";
 import { isCommercialLicenseActive } from "@/lib/license";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -85,7 +86,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("POST /api/campaigns/sync error:", error);
-    const message = error instanceof Error ? error.message : "Error durante la sincronización de campañas.";
+    const message = publicErrorMessage(error, "Error durante la sincronización de campañas.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

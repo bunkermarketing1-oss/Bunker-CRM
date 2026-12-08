@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { updateLeadSchema } from "@/lib/validations/lead";
 import { validateAndNormalizePhone } from "@/lib/phone";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +88,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
 
     return NextResponse.json({ success: true, lead });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error al obtener el prospecto.";
+    const message = publicErrorMessage(error, "Error al obtener el prospecto.");
     console.error("GET /api/leads/[id] error:", error);
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
@@ -161,7 +162,7 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
 
     return NextResponse.json({ success: true, lead: updatedLead });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error al actualizar el prospecto.";
+    const message = publicErrorMessage(error, "Error al actualizar el prospecto.");
     console.error("PATCH /api/leads/[id] error:", error);
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }

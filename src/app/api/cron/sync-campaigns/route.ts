@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { isValidCronAuthorization } from "@/lib/cron";
 import { syncMetaIntegration } from "@/lib/integrations/meta-sync";
 import { INTEGRATION_PROVIDER, INTEGRATION_STATUS } from "@/lib/constants/integrations";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
       });
       results.push({ integrationId: integration.id, provider: integration.provider, ...summary });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Error desconocido";
+      const message = publicErrorMessage(err, "Error desconocido");
       console.error(`Cron sync error (${integration.id}):`, err);
       results.push({ integrationId: integration.id, provider: integration.provider, errors: [message] });
     }

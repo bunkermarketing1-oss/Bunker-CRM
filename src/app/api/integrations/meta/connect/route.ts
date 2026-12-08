@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { buildMetaAuthUrl, getMetaConfig } from "@/lib/integrations/meta";
 import { isCommercialLicenseActive } from "@/lib/license";
 import { isSecureConnection, resolveAppBaseUrl } from "@/lib/url";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -90,7 +91,7 @@ export async function GET(req: NextRequest) {
 
     return response;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error interno al iniciar OAuth de Meta";
+    const message = publicErrorMessage(error, "Error interno al iniciar OAuth de Meta");
     console.error("Meta connect route error:", error);
     return NextResponse.redirect(
       new URL("/marketing/integrations?error=" + encodeURIComponent(`No se pudo conectar con Meta: ${message}`), baseUrl)

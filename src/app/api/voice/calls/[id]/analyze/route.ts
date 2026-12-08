@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { scopeFromUser } from "@/lib/tenant";
 import { analyzeCall } from "@/services/call-intelligence.service";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     });
   } catch (error) {
     console.error(`Error en POST /api/voice/calls/${call.id}/analyze:`, error);
-    const message = error instanceof Error ? error.message : "Error interno al analizar la llamada.";
+    const message = publicErrorMessage(error, "Error interno al analizar la llamada.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

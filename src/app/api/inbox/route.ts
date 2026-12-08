@@ -10,6 +10,7 @@ import {
   assignConversation,
   markConversationAsRead,
 } from "@/services/inbox.service";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -126,7 +127,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(result);
   } catch (error) {
     console.error("GET /api/inbox error:", error);
-    const message = error instanceof Error ? error.message : "Error al consultar la bandeja de entrada.";
+    const message = publicErrorMessage(error, "Error al consultar la bandeja de entrada.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
@@ -191,7 +192,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("POST /api/inbox reply error:", error);
-    const message = error instanceof Error ? error.message : "Error al enviar la respuesta.";
+    const message = publicErrorMessage(error, "Error al enviar la respuesta.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
@@ -257,7 +258,7 @@ export async function PATCH(req: NextRequest) {
     });
   } catch (error) {
     console.error("PATCH /api/inbox error:", error);
-    const message = error instanceof Error ? error.message : "Error al procesar la solicitud.";
+    const message = publicErrorMessage(error, "Error al procesar la solicitud.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

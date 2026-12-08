@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { isClientOwnerRole } from "@/lib/roles";
 import { getSellerAttendanceHistory } from "@/services/team-attendance.service";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     return NextResponse.json(history);
   } catch (error) {
     console.error("GET /api/team/attendance/[userId] error:", error);
-    const message = error instanceof Error ? error.message : "Error al consultar bitácora de asistencia";
+    const message = publicErrorMessage(error, "Error al consultar bitácora de asistencia");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

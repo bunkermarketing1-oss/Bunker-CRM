@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { assignUnassignedLeads } from "@/services/round-robin.service";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("POST /api/leads/round-robin error:", error);
-    const msg = error instanceof Error ? error.message : "Error al ejecutar Round-Robin en lote.";
+    const msg = publicErrorMessage(error, "Error al ejecutar Round-Robin en lote.");
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }

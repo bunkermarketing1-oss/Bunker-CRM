@@ -4,6 +4,7 @@ import { requireManager } from "@/lib/auth";
 import { clientBelongsToOrg } from "@/lib/validation-helpers";
 import { AD_ACCOUNT_TYPES, CAMPAIGN_STATUS } from "@/lib/constants/integrations";
 import { isCommercialLicenseActive } from "@/lib/license";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -176,7 +177,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error("GET /api/campaigns error:", error);
-    const message = error instanceof Error ? error.message : "Error al consultar campañas.";
+    const message = publicErrorMessage(error, "Error al consultar campañas.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

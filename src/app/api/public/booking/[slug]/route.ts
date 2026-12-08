@@ -4,6 +4,7 @@ import {
   getPublicBookingClientInfo,
   createPublicBooking,
 } from "@/services/appointments.service";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
 
     return NextResponse.json({ success: true, appointment }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error al procesar la reserva.";
+    const message = publicErrorMessage(error, "Error al procesar la reserva.");
     return NextResponse.json({ success: false, error: message }, { status: 400 });
   }
 }

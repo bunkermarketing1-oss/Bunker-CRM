@@ -11,6 +11,7 @@ import { ACCOUNT_STATUS, ACCOUNT_TYPE, INTEGRATION_PROVIDER, INTEGRATION_STATUS,
 import { isCommercialLicenseActive } from "@/lib/license";
 
 import { resolveAppBaseUrl } from "@/lib/url";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -185,7 +186,7 @@ export async function GET(req: NextRequest) {
         : `Meta conectado: ${adAccounts.length} cuenta(s) publicitaria(s), ${pages.length} página(s), ${summary.campaigns} campaña(s) sincronizada(s), ${leadgen.pages - leadgen.errors.length} página(s) recibiendo leads.`,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error desconocido";
+    const message = publicErrorMessage(err, "Error desconocido");
     console.error("Meta OAuth callback error:", err);
     return backToIntegrations(req, { error: `No se pudo completar la conexión con Meta: ${message}` });
   }

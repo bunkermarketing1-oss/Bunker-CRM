@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { validateAndNormalizePhone } from "@/lib/phone";
 import { sendTwilioSms, testTwilioConnection } from "@/lib/integrations/twilio";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error("GET /api/integrations/twilio/test error:", error);
-    const message = error instanceof Error ? error.message : "Error al verificar conexión con Twilio.";
+    const message = publicErrorMessage(error, "Error al verificar conexión con Twilio.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
@@ -112,7 +113,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("POST /api/integrations/twilio/test error:", error);
-    const message = error instanceof Error ? error.message : "Error al procesar prueba de Twilio.";
+    const message = publicErrorMessage(error, "Error al procesar prueba de Twilio.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

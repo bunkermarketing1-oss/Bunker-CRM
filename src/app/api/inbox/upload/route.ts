@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { randomUUID } from "crypto";
 import { INBOX_MEDIA_BUCKET } from "@/lib/constants/storage";
+import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
 
@@ -121,7 +122,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("[INBOX_UPLOAD] Unexpected error:", error);
-    const message = error instanceof Error ? error.message : "Error al procesar el archivo.";
+    const message = publicErrorMessage(error, "Error al procesar el archivo.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
