@@ -171,7 +171,7 @@ export async function POST(req: NextRequest) {
 
     // Provision user in Supabase Auth securely
     const supabaseAdmin = getSupabaseAdmin();
-    const securePassword = password && typeof password === "string" && password.length >= 6
+    const securePassword = password && typeof password === "string" && password.length >= 8
       ? password
       : `Bunker${Math.random().toString(36).slice(-8)}!`;
 
