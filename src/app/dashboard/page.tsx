@@ -10,10 +10,7 @@ import {
   Calendar,
   ChevronRight,
   Inbox,
-  LayoutGrid,
-  LineChart,
   Plus,
-  Users,
 } from "lucide-react";
 import GeneralDashboardGrid from "@/components/dashboard/GeneralDashboardGrid";
 import IndividualBrandDashboard from "@/components/dashboard/IndividualBrandDashboard";
@@ -37,40 +34,8 @@ function DashboardPageContent() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Barra Flotante Superior Estilo Cápsula Orvion */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        {/* Píldoras de Navegación Rápida */}
-        <div className="bg-white dark:bg-[#121417] p-1.5 rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion inline-flex items-center gap-1 overflow-x-auto">
-          <Link
-            href={ROUTES.DASHBOARD}
-            className="px-4 py-2 rounded-full text-xs font-bold bg-[#121417] dark:bg-white text-white dark:text-[#121417] shadow-xs flex items-center gap-1.5 transition-all"
-          >
-            <LayoutGrid className="w-3.5 h-3.5 text-amber-500" />
-            <span>Dashboard</span>
-          </Link>
-          <Link
-            href={ROUTES.REPORTS}
-            className="px-4 py-2 rounded-full text-xs font-semibold text-[#667085] hover:text-[#121417] dark:text-[#94A3B8] dark:hover:text-white hover:bg-[#F3F4F7] dark:hover:bg-[#1E2229] flex items-center gap-1.5 transition-all"
-          >
-            <LineChart className="w-3.5 h-3.5" />
-            <span>Métricas</span>
-          </Link>
-          <Link
-            href={ROUTES.INBOX}
-            className="px-4 py-2 rounded-full text-xs font-semibold text-[#667085] hover:text-[#121417] dark:text-[#94A3B8] dark:hover:text-white hover:bg-[#F3F4F7] dark:hover:bg-[#1E2229] flex items-center gap-1.5 transition-all"
-          >
-            <Inbox className="w-3.5 h-3.5" />
-            <span>Bandeja</span>
-          </Link>
-          <Link
-            href={ROUTES.LEADS}
-            className="px-4 py-2 rounded-full text-xs font-semibold text-[#667085] hover:text-[#121417] dark:text-[#94A3B8] dark:hover:text-white hover:bg-[#F3F4F7] dark:hover:bg-[#1E2229] flex items-center gap-1.5 transition-all"
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Prospectos</span>
-          </Link>
-        </div>
-
+      {/* 1. Fecha y acción rápida (los accesos a otras pantallas están en el menú lateral) */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3">
         {/* Cápsula de Fecha y Botón de Acción Rápida */}
         <div className="flex items-center gap-2">
           <div className="bg-white dark:bg-[#121417] px-3.5 py-2 rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion flex items-center gap-2 text-xs font-semibold text-[#121417] dark:text-white">
