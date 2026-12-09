@@ -272,7 +272,12 @@ function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
   };
 
   const handleDisconnect = async (id: string) => {
-    if (!confirm("¿Desconectar esta integración oficial?")) return;
+    // Acción delicada: apaga TODAS las cuentas de la integración de TODAS las marcas. Se pide escribir la palabra para
+    // que no se pulse por error (una vez se desconectó Meta intentando arreglar un permiso y se apagó todo).
+    const answer = window.prompt(
+      "Esto apaga TODAS las cuentas de esta integración en TODAS las marcas (Páginas, Instagram y anuncios) hasta que vuelvas a conectar.\n\nSi solo quieres arreglar un permiso, usa «Vincular más cuentas» y no desconectes.\n\nPara continuar escribe DESCONECTAR:"
+    );
+    if (answer?.trim().toUpperCase() !== "DESCONECTAR") return;
     try {
       const res = await fetch("/api/integrations", {
         method: "POST",

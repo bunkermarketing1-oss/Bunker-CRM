@@ -98,8 +98,12 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      await prisma.connectedAccount.deleteMany({
-        where: { integrationId: integration.id },
+      // Desconectar NO borra las cuentas: se apagan y se les quita el token. Borrarlas perdía a qué marca estaba asignada
+      // cada una y obligaba a volver a vincularlas todas. Al reconectar, la misma cuenta se reactiva en su marca.
+      // Las líneas de WhatsApp Business no se tocan: no vienen del inicio de sesión de Meta y no se pueden reconectar con él.
+      await prisma.connectedAccount.updateMany({
+        where: { integrationId: integration.id, accountType: { not: ACCOUNT_TYPE.WHATSAPP_BUSINESS } },
+        data: { status: ACCOUNT_STATUS.DISABLED, accessTokenEnc: null },
       });
 
       await prisma.auditLog.create({
