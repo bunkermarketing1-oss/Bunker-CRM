@@ -21,6 +21,7 @@ import { UsersManagementPanel } from "@/components/settings/UsersManagementPanel
 import { BrandProfilePanel } from "@/components/settings/BrandProfilePanel";
 import { ClientAiAssistantPanel } from "@/components/clients/ClientAiAssistantPanel";
 import Link from "next/link";
+import IntegrationsPage from "@/app/marketing/integrations/page";
 import { useActiveClientId } from "@/hooks/useActiveClientId";
 import { ENV_GROUP_LABEL, type EnvGroup } from "@/lib/constants/environment";
 import { formatNumber } from "@/lib/format";
@@ -58,15 +59,22 @@ function SettingsContent() {
 }
 
 function BrandSettings({ clientId, canConfigureAi }: { clientId: string; canConfigureAi: boolean }) {
-  const [tab, setTab] = useState<"profile" | "ai">("profile");
+  const searchParams = useSearchParams();
+  const initialTab = canConfigureAi && searchParams.get("tab") === "connections" ? "connections" : "profile";
+  const [tab, setTab] = useState<"profile" | "connections" | "ai">(initialTab);
   const tabs = [
     { id: "profile" as const, label: "Datos de la marca" },
-    ...(canConfigureAi ? [{ id: "ai" as const, label: "Asistente de IA" }] : []),
+    ...(canConfigureAi
+      ? [
+          { id: "connections" as const, label: "Conexiones" },
+          { id: "ai" as const, label: "Asistente de IA" },
+        ]
+      : []),
   ];
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Configuración" description="Ajustes de esta marca: logo, nombre, contacto y asistente." />
+      <PageHeader title="Configuración" description="Ajustes de esta marca: logo, nombre, contacto, conexiones y asistente." />
 
       {tabs.length > 1 && (
         <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#121417] rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion w-fit">
@@ -88,6 +96,7 @@ function BrandSettings({ clientId, canConfigureAi }: { clientId: string; canConf
       )}
 
       {tab === "profile" && <BrandProfilePanel clientId={clientId} />}
+      {tab === "connections" && canConfigureAi && <IntegrationsPage />}
       {tab === "ai" && canConfigureAi && (
         <div className="bg-white dark:bg-[#121417] rounded-2xl border border-[#E2E5EB] dark:border-[#1F242D] p-5 shadow-xs">
           <ClientAiAssistantPanel clientId={clientId} />

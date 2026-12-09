@@ -158,11 +158,11 @@ function SidebarContent({ isOpen, onClose }: SidebarProps) {
 
   const adaptedSections = useMemo(() => {
     if (isClient || selectedClientId === "all") return sections;
-    // Dentro de una marca no hay "ficha" en el menú: sus datos y ajustes viven en Configuración.
     return sections.map((sec) => ({
       ...sec,
       items: sec.items
-        .filter((item) => item.href !== ROUTES.CLIENTS)
+        // Dentro de una marca, la ficha y las conexiones viven en Configuración, no en el menú.
+        .filter((item) => item.href !== ROUTES.CLIENTS && item.href !== ROUTES.INTEGRATIONS)
         .map((item) => {
         if (
           filtrableRoutes.includes(item.href)

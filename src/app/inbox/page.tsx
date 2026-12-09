@@ -1299,10 +1299,10 @@ function UnifiedInboxPageContent() {
                 </p>
                 {!isClient && emptyHint && (
                   <Link
-                    href={`/marketing/integrations?clientId=${encodeURIComponent(activeClientId)}`}
+                    href={`/settings?tab=connections&clientId=${encodeURIComponent(activeClientId)}`}
                     className="inline-block text-[11px] font-bold text-amber-600 hover:underline"
                   >
-                    Revisar en Conexiones
+                    Revisar en Configuración → Conexiones
                   </Link>
                 )}
                 <div className="pt-2 flex items-center justify-center gap-2 flex-wrap">
