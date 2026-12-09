@@ -10,6 +10,8 @@ interface RouteParams {
   params: { id: string };
 }
 
+const MAX_LOGO_URL_LENGTH = 300_000;
+
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const { user, errorResponse } = await requireManager(req);
@@ -148,6 +150,17 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
     const body = await req.json().catch(() => ({}));
     const { name, companyName, email, phone, website, industry, logoUrl, status, revenue, notes, ownerId, smsConsent } = body;
+    // Un usuario del cliente solo edita la presentación de su marca (logo, nombre, contacto). El estado comercial,
+    // el valor contratado, las notas internas, el asesor asignado y el consentimiento SMS los maneja Bunker.
+    const isClientCaller = user!.isClientUser;
+
+    // El logo viaja en cada lista de marcas: una imagen sin reducir volvería lenta toda la plataforma.
+    if (typeof logoUrl === "string" && logoUrl.length > MAX_LOGO_URL_LENGTH) {
+      return NextResponse.json(
+        { success: false, error: "La imagen es demasiado pesada. Sube una más pequeña." },
+        { status: 400 }
+      );
+    }
 
     if (name !== undefined && (typeof name !== "string" || name.trim().length < 2)) {
       return NextResponse.json(
@@ -208,12 +221,12 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         website: website !== undefined ? (website?.trim() || null) : undefined,
         industry: industry !== undefined ? (industry?.trim() || "General") : undefined,
         logoUrl: logoUrl !== undefined ? (logoUrl?.trim() || null) : undefined,
-        status: status !== undefined ? status : undefined,
-        revenue: revenueAmount !== undefined ? revenueAmount : undefined,
-        smsConsent: smsConsent !== undefined ? Boolean(smsConsent) : undefined,
-        smsConsentAt: smsConsent !== undefined ? (smsConsent ? new Date() : null) : undefined,
-        notes: notes !== undefined ? (notes?.trim() || null) : undefined,
-        ownerId: ownerId !== undefined ? ownerId : undefined,
+        status: !isClientCaller && status !== undefined ? status : undefined,
+        revenue: !isClientCaller && revenueAmount !== undefined ? revenueAmount : undefined,
+        smsConsent: !isClientCaller && smsConsent !== undefined ? Boolean(smsConsent) : undefined,
+        smsConsentAt: !isClientCaller && smsConsent !== undefined ? (smsConsent ? new Date() : null) : undefined,
+        notes: !isClientCaller && notes !== undefined ? (notes?.trim() || null) : undefined,
+        ownerId: !isClientCaller && ownerId !== undefined ? ownerId : undefined,
       },
       include: {
         owner: { select: { id: true, name: true, email: true } },

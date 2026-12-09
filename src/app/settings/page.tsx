@@ -18,6 +18,8 @@ import Panel from "@/components/ui/Panel";
 import { useSettings } from "@/hooks/useSettings";
 import { useAuth } from "@/context/AuthContext";
 import { UsersManagementPanel } from "@/components/settings/UsersManagementPanel";
+import { BrandProfilePanel } from "@/components/settings/BrandProfilePanel";
+import { useActiveClientId } from "@/hooks/useActiveClientId";
 import { ENV_GROUP_LABEL, type EnvGroup } from "@/lib/constants/environment";
 import { formatNumber } from "@/lib/format";
 import type { EnvVarStatus } from "@/types/settings";
@@ -39,7 +41,28 @@ export default function SettingsPage() {
   );
 }
 
+/**
+ * Dentro de una marca, Configuración es solo de esa marca (logo, nombre, contacto): cada negocio edita lo suyo.
+ * Sin marca (vista general de la agencia) se muestran los ajustes de la agencia. El dueño de un cliente siempre
+ * trabaja dentro de su propia marca.
+ */
 function SettingsContent() {
+  const { user } = useAuth();
+  const activeClientId = useActiveClientId();
+  const brandId = user?.isClientUser ? user.clientId ?? null : activeClientId;
+
+  if (brandId) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Configuración" description="Datos de la marca: logo, nombre y contacto." />
+        <BrandProfilePanel key={brandId} clientId={brandId} />
+      </div>
+    );
+  }
+  return <AgencySettings />;
+}
+
+function AgencySettings() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");

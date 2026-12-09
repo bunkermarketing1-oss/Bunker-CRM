@@ -51,6 +51,7 @@ function SidebarContent({ isOpen, onClose }: SidebarProps) {
       ROUTES.SMS,
       ROUTES.TEAM_LIVE,
       ROUTES.TEAM_USERS,
+      ROUTES.SETTINGS,
     ],
     []
   );

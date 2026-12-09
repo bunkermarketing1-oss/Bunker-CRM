@@ -148,7 +148,6 @@ export function middleware(request: NextRequest) {
 
     const isAdminOnlyPath =
       pathname.startsWith("/marketing") ||
-      pathname.startsWith("/settings") ||
       pathname.startsWith("/automations");
 
     if (isClientUser && isAdminOnlyPath) {

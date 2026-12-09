@@ -71,6 +71,7 @@ const OWNER_NAVIGATION_SECTIONS: NavSection[] = [
     items: [
       { href: ROUTES.TEAM_LIVE, icon: Radio, label: { es: "Supervisión en Vivo", en: "Live Supervision" } },
       { href: ROUTES.TEAM_USERS, icon: Users, label: { es: "Equipo de Ventas", en: "Sales Team" } },
+      { href: ROUTES.SETTINGS, icon: Settings, label: { es: "Configuración", en: "Settings" } },
     ],
   },
 ];
