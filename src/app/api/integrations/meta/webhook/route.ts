@@ -3,7 +3,7 @@ import { timingSafeEqual } from "crypto";
 import { verifyMetaSignature, type MetaWebhookPayload } from "@/lib/integrations/meta";
 import { processMetaLeadEvent, recordLeadgenEvents } from "@/services/meta-leads.service";
 import { processMetaMessaging, recordInstagramWebhookTrace } from "@/services/meta-messaging.service";
-import { processInstagramComments } from "@/services/instagram-comments.service";
+import { processSocialComments } from "@/services/social-comments.service";
 import { processWhatsAppWebhook } from "@/services/whatsapp-messaging.service";
 import { WHATSAPP_WEBHOOK_OBJECT } from "@/lib/constants/integrations";
 
@@ -71,9 +71,9 @@ export async function POST(req: NextRequest) {
       console.warn("Webhook de WhatsApp recibido", { processed: waOutcome.processed, errors: waOutcome.errors.length });
     }
 
-    // Comentarios de Instagram (campo `comments`): se guardan para verlos y responderlos en la Bandeja.
-    const commentsOutcome =
-      payload.object === "instagram" ? await processInstagramComments(payload).catch(() => null) : null;
+    // Comentarios de Instagram (campo `comments`) y de publicaciones de Facebook (campo `feed`): se guardan para
+    // verlos y responderlos en la Bandeja.
+    const commentsOutcome = await processSocialComments(payload).catch(() => null);
 
     const [leadgenOutcome, messagingOutcome] = await Promise.allSettled([
       recordLeadgenEvents(payload).then((eventIds) =>

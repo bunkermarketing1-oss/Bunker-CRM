@@ -27,6 +27,8 @@ export const META_SCOPES = [
   "instagram_manage_messages",
   // Leer y responder comentarios de Instagram desde la Bandeja.
   "instagram_manage_comments",
+  // Responder comentarios de las publicaciones de la Página de Facebook.
+  "pages_manage_engagement",
 
   "pages_messaging",
 ];
@@ -296,13 +298,18 @@ export interface MetaWebhookPayload {
 
 /** Suscribe la app a los eventos de leads y mensajería directa (requiere token de página). */
 export async function subscribePageToLeadgen(pageId: string, pageToken: string) {
-  return graphFetch<{ success: boolean }>(
-    graphUrl(`${pageId}/subscribed_apps`, {
-      subscribed_fields: "leadgen,messages,messaging_postbacks,message_echoes",
-      access_token: pageToken,
-    }),
-    { method: "POST" }
-  );
+  const subscribe = (fields: string) =>
+    graphFetch<{ success: boolean }>(
+      graphUrl(`${pageId}/subscribed_apps`, { subscribed_fields: fields, access_token: pageToken }),
+      { method: "POST" }
+    );
+  const base = "leadgen,messages,messaging_postbacks,message_echoes";
+  // `feed` trae los comentarios de las publicaciones. Si Meta no lo acepta para esta Página, no se pierde lo demás.
+  try {
+    return await subscribe(`${base},feed`);
+  } catch {
+    return subscribe(base);
+  }
 }
 
 /** Suscribe la cuenta de Instagram Business a los eventos de mensajería directa en Meta. */
@@ -320,6 +327,14 @@ export async function subscribeInstagramToMessaging(igAccountId: string, pageTok
 export async function replyToInstagramComment(commentId: string, message: string, token: string) {
   return graphFetch<{ id: string }>(
     graphUrl(`${commentId}/replies`, { message, access_token: token }),
+    { method: "POST" }
+  );
+}
+
+/** Responde en público a un comentario de una publicación de Facebook (requiere `pages_manage_engagement`). */
+export async function replyToFacebookComment(commentId: string, message: string, token: string) {
+  return graphFetch<{ id: string }>(
+    graphUrl(`${commentId}/comments`, { message, access_token: token }),
     { method: "POST" }
   );
 }

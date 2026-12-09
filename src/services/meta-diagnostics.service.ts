@@ -8,7 +8,7 @@ import type { InstagramAccountDiagnosis, InstagramDiagnosis } from "@/types/inte
 
 const MESSAGES_FIELD = "messages";
 const REQUIRED_SCOPES = ["instagram_manage_messages", "instagram_basic", "pages_messaging", "pages_manage_metadata"];
-const PAGE_SUBSCRIBED_FIELDS = "leadgen,messages,messaging_postbacks,message_echoes";
+const PAGE_SUBSCRIBED_FIELDS = "leadgen,messages,messaging_postbacks,message_echoes,feed";
 
 interface SubscribedApp {
   id?: string;

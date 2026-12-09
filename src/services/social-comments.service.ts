@@ -1,7 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { decryptSecret } from "@/lib/crypto";
-import { MetaApiError, replyToInstagramComment, type MetaWebhookPayload } from "@/lib/integrations/meta";
-import { parseInstagramCommentEvents } from "@/lib/instagram-comments";
+import {
+  MetaApiError,
+  replyToFacebookComment,
+  replyToInstagramComment,
+  type MetaWebhookPayload,
+} from "@/lib/integrations/meta";
+import { parseFacebookCommentEvents, parseInstagramCommentEvents, type CommentNetwork } from "@/lib/instagram-comments";
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from "@/lib/constants/integrations";
 import { MESSAGE_CHANNEL, MESSAGE_DIRECTION, MESSAGE_STATUS } from "@/lib/constants/messaging";
 import { LEAD_SOURCE, LEAD_STATUS } from "@/lib/constants/crm";
@@ -13,11 +18,31 @@ export interface ProcessCommentsResult {
   errors: string[];
 }
 
-/** Guarda los comentarios de Instagram que Meta avisa por webhook, para verlos y responderlos en la Bandeja. */
-export async function processInstagramComments(payload: MetaWebhookPayload): Promise<ProcessCommentsResult> {
+const NETWORK_CONFIG = {
+  instagram: {
+    accountType: ACCOUNT_TYPE.INSTAGRAM_BUSINESS,
+    channel: MESSAGE_CHANNEL.INSTAGRAM_COMMENT,
+    leadSource: LEAD_SOURCE.INSTAGRAM_DIRECT,
+    leadNamePrefix: "Lead Instagram",
+  },
+  facebook: {
+    accountType: ACCOUNT_TYPE.FACEBOOK_PAGE,
+    channel: MESSAGE_CHANNEL.FACEBOOK_COMMENT,
+    leadSource: LEAD_SOURCE.FACEBOOK_MESSENGER,
+    leadNamePrefix: "Lead Facebook",
+  },
+} as const;
+
+/** Guarda los comentarios de Instagram y de Facebook que Meta avisa por webhook, para verlos y responderlos en la Bandeja. */
+export async function processSocialComments(payload: MetaWebhookPayload): Promise<ProcessCommentsResult> {
   const result: ProcessCommentsResult = { processed: 0, skipped: 0, errors: [] };
 
-  for (const event of parseInstagramCommentEvents(payload as Parameters<typeof parseInstagramCommentEvents>[0])) {
+  const events = [
+    ...parseInstagramCommentEvents(payload as Parameters<typeof parseInstagramCommentEvents>[0]),
+    ...parseFacebookCommentEvents(payload as Parameters<typeof parseFacebookCommentEvents>[0]),
+  ];
+  for (const event of events) {
+    const config = NETWORK_CONFIG[event.network];
     try {
       // Meta puede reintentar el aviso: el id del comentario evita guardarlo dos veces.
       const existing = await prisma.message.findUnique({ where: { providerMsgId: event.commentId }, select: { id: true } });
@@ -27,7 +52,7 @@ export async function processInstagramComments(payload: MetaWebhookPayload): Pro
       }
 
       const account = await prisma.connectedAccount.findFirst({
-        where: { externalId: event.accountExternalId, accountType: ACCOUNT_TYPE.INSTAGRAM_BUSINESS, status: ACCOUNT_STATUS.ACTIVE },
+        where: { externalId: event.accountExternalId, accountType: config.accountType, status: ACCOUNT_STATUS.ACTIVE },
         select: { organizationId: true, clientId: true },
       });
       if (!account) {
@@ -35,7 +60,11 @@ export async function processInstagramComments(payload: MetaWebhookPayload): Pro
         continue;
       }
 
-      const name = event.authorUsername ? `@${event.authorUsername}` : `Lead Instagram (${event.authorId.slice(-4)})`;
+      const name = event.authorUsername
+        ? event.network === "instagram"
+          ? `@${event.authorUsername}`
+          : event.authorUsername
+        : `${config.leadNamePrefix} (${event.authorId.slice(-4)})`;
       let lead = await prisma.lead.findFirst({
         where: { organizationId: account.organizationId, externalLeadId: event.authorId },
         select: { id: true, clientId: true },
@@ -47,7 +76,7 @@ export async function processInstagramComments(payload: MetaWebhookPayload): Pro
             clientId: account.clientId,
             name,
             avatarUrl: getLeadAvatarUrl(name),
-            source: LEAD_SOURCE.INSTAGRAM_DIRECT,
+            source: config.leadSource,
             externalLeadId: event.authorId,
             status: LEAD_STATUS.CONTACTED,
           },
@@ -62,7 +91,7 @@ export async function processInstagramComments(payload: MetaWebhookPayload): Pro
           organizationId: account.organizationId,
           clientId: account.clientId || lead.clientId || null,
           leadId: lead.id,
-          channel: MESSAGE_CHANNEL.INSTAGRAM_COMMENT,
+          channel: config.channel,
           direction: MESSAGE_DIRECTION.INBOUND,
           recipient: event.authorId,
           body: event.text,
@@ -79,6 +108,7 @@ export async function processInstagramComments(payload: MetaWebhookPayload): Pro
 }
 
 interface SendCommentReplyParams {
+  network: CommentNetwork;
   organizationId: string;
   targetClientId: string | null;
   leadId?: string | null;
@@ -97,18 +127,19 @@ function describeCommentReplyError(error: unknown): string {
   if (code === 100 || /does not exist|cannot be replied|unsupported/i.test(raw)) {
     return "Ese comentario ya no se puede responder (puede que lo hayan borrado o ya tenga una respuesta limitada).";
   }
-  return "No se pudo responder el comentario en Instagram. Inténtalo de nuevo en un momento.";
+  return "No se pudo responder el comentario. Inténtalo de nuevo en un momento.";
 }
 
 /** Responde en público al último comentario del cliente y guarda la respuesta en la conversación. */
-export async function sendInstagramCommentReply(params: SendCommentReplyParams) {
-  const { organizationId, targetClientId, leadId, recipient, body } = params;
+export async function sendCommentReply(params: SendCommentReplyParams) {
+  const { network, organizationId, targetClientId, leadId, recipient, body } = params;
+  const config = NETWORK_CONFIG[network];
   if (!body.trim()) throw new Error("Escribe la respuesta al comentario (los comentarios solo admiten texto).");
 
   const lastComment = await prisma.message.findFirst({
     where: {
       organizationId,
-      channel: MESSAGE_CHANNEL.INSTAGRAM_COMMENT,
+      channel: config.channel,
       direction: MESSAGE_DIRECTION.INBOUND,
       ...(leadId ? { OR: [{ leadId }, { recipient }] } : { recipient }),
       ...(targetClientId ? { clientId: targetClientId } : {}),
@@ -121,28 +152,33 @@ export async function sendInstagramCommentReply(params: SendCommentReplyParams) 
   const accounts = await prisma.connectedAccount.findMany({
     where: {
       organizationId,
-      accountType: ACCOUNT_TYPE.INSTAGRAM_BUSINESS,
+      accountType: config.accountType,
       status: ACCOUNT_STATUS.ACTIVE,
       accessTokenEnc: { not: null },
       ...(lastComment.clientId ? { clientId: lastComment.clientId } : {}),
     },
     select: { accessTokenEnc: true },
   });
-  if (accounts.length === 0) throw new Error("Esta marca no tiene una cuenta de Instagram conectada para responder.");
+  if (accounts.length === 0) throw new Error(
+      network === "instagram"
+        ? "Esta marca no tiene una cuenta de Instagram conectada para responder."
+        : "Esta marca no tiene una Página de Facebook conectada para responder."
+    );
 
   // Si la marca tiene varias cuentas, el comentario pertenece a una sola: se prueba hasta que alguna lo acepte.
   let sent: { id: string } | null = null;
   let lastError: unknown = null;
   for (const account of accounts) {
     try {
-      sent = await replyToInstagramComment(lastComment.providerMsgId, body.trim(), decryptSecret(account.accessTokenEnc as string));
+      const send = network === "instagram" ? replyToInstagramComment : replyToFacebookComment;
+      sent = await send(lastComment.providerMsgId, body.trim(), decryptSecret(account.accessTokenEnc as string));
       break;
     } catch (error) {
       lastError = error;
     }
   }
   if (!sent) {
-    console.error("Error al responder un comentario de Instagram:", lastError);
+    console.error(`Error al responder un comentario de ${network}:`, lastError);
     throw new Error(describeCommentReplyError(lastError));
   }
 
@@ -151,7 +187,7 @@ export async function sendInstagramCommentReply(params: SendCommentReplyParams) 
       organizationId,
       clientId: targetClientId || lastComment.clientId || null,
       leadId: leadId || null,
-      channel: MESSAGE_CHANNEL.INSTAGRAM_COMMENT,
+      channel: config.channel,
       direction: MESSAGE_DIRECTION.OUTBOUND,
       recipient,
       body: body.trim(),

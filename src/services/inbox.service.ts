@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { ACTIVITY_TYPE } from "@/lib/constants/crm";
 import { ACCOUNT_TYPE, ACCOUNT_STATUS } from "@/lib/constants/integrations";
 import { MESSAGE_CHANNEL, MESSAGE_DIRECTION, MESSAGE_STATUS } from "@/lib/constants/messaging";
-import { sendInstagramCommentReply } from "@/services/instagram-comments.service";
+import { sendCommentReply } from "@/services/social-comments.service";
 import { isCommentOriginText } from "@/lib/comment-origin";
 import { conversationMatchesChannel } from "@/lib/inbox-merge";
 import { sendMetaOutboundReply, syncConnectedPageConversations } from "@/services/meta-messaging.service";
@@ -690,9 +690,20 @@ export async function replyToConversation({
       body,
       imageUrl: attachmentUrl,
     });
-  } else if (channel === MESSAGE_CHANNEL.INSTAGRAM_COMMENT && recipient && recipient !== "Usuario Social") {
-    if (attachmentUrl) throw new Error("Los comentarios de Instagram solo admiten texto.");
-    savedMessage = await sendInstagramCommentReply({ organizationId, targetClientId, leadId, recipient, body });
+  } else if (
+    (channel === MESSAGE_CHANNEL.INSTAGRAM_COMMENT || channel === MESSAGE_CHANNEL.FACEBOOK_COMMENT) &&
+    recipient &&
+    recipient !== "Usuario Social"
+  ) {
+    if (attachmentUrl) throw new Error("Los comentarios solo admiten texto.");
+    savedMessage = await sendCommentReply({
+      network: channel === MESSAGE_CHANNEL.INSTAGRAM_COMMENT ? "instagram" : "facebook",
+      organizationId,
+      targetClientId,
+      leadId,
+      recipient,
+      body,
+    });
   } else if (channel === MESSAGE_CHANNEL.SMS && recipient && recipient !== "Usuario Social") {
     if (!scope) {
       throw new Error("Usuario cliente no tiene empresa asociada para envío de SMS.");
