@@ -27,11 +27,22 @@ export const META_SCOPES = [
   "instagram_manage_messages",
   // Leer y responder comentarios de Instagram desde la Bandeja.
   "instagram_manage_comments",
-  // Responder comentarios de las publicaciones de la Página de Facebook.
-  "pages_manage_engagement",
 
   "pages_messaging",
 ];
+
+/**
+ * Permisos extra que se piden al conectar, definidos en el servidor (variable META_EXTRA_SCOPES, separados por coma).
+ * Sirven para pedir uno nuevo (p. ej. pages_manage_engagement, para responder comentarios de Facebook) SOLO cuando ya
+ * está agregado a la app en Meta: si se pide un permiso que la app no tiene, Meta rechaza TODA la conexión con
+ * "Invalid Scopes" y nadie puede conectar ninguna cuenta.
+ */
+function extraScopesFromEnv(): string[] {
+  return (process.env.META_EXTRA_SCOPES ?? "")
+    .split(",")
+    .map((scope) => scope.trim())
+    .filter((scope) => /^[a-z_]+$/.test(scope) && !META_SCOPES.includes(scope));
+}
 
 export class MetaApiError extends Error {
   code?: number;
@@ -123,7 +134,7 @@ export function buildMetaAuthUrl(
   url.searchParams.set("redirect_uri", redirectUri);
   url.searchParams.set("state", state);
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", META_SCOPES.join(","));
+  url.searchParams.set("scope", [...META_SCOPES, ...extraScopesFromEnv()].join(","));
   if (options?.reauthenticate) {
     url.searchParams.set("auth_type", "reauthenticate,rerequest");
   }
