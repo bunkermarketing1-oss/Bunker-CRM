@@ -158,19 +158,12 @@ function SidebarContent({ isOpen, onClose }: SidebarProps) {
 
   const adaptedSections = useMemo(() => {
     if (isClient || selectedClientId === "all") return sections;
+    // Dentro de una marca no hay "ficha" en el menú: sus datos y ajustes viven en Configuración.
     return sections.map((sec) => ({
       ...sec,
-      items: sec.items.map((item) => {
-        if (item.href === ROUTES.CLIENTS) {
-          return {
-            ...item,
-            href: `${ROUTES.CLIENTS}/${selectedClientId}`,
-            label: {
-              es: selectedClient ? `Ficha de ${selectedClient.name}` : "Ficha de la Empresa",
-              en: selectedClient ? `Profile of ${selectedClient.name}` : "Company Profile",
-            },
-          };
-        }
+      items: sec.items
+        .filter((item) => item.href !== ROUTES.CLIENTS)
+        .map((item) => {
         if (
           filtrableRoutes.includes(item.href)
         ) {
@@ -182,7 +175,7 @@ function SidebarContent({ isOpen, onClose }: SidebarProps) {
         return item;
       }),
     }));
-  }, [sections, isClient, selectedClientId, selectedClient, filtrableRoutes]);
+  }, [sections, isClient, selectedClientId, filtrableRoutes]);
 
   return (
     <>

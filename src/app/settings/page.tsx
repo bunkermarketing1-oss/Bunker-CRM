@@ -19,6 +19,8 @@ import { useSettings } from "@/hooks/useSettings";
 import { useAuth } from "@/context/AuthContext";
 import { UsersManagementPanel } from "@/components/settings/UsersManagementPanel";
 import { BrandProfilePanel } from "@/components/settings/BrandProfilePanel";
+import { ClientAiAssistantPanel } from "@/components/clients/ClientAiAssistantPanel";
+import Link from "next/link";
 import { useActiveClientId } from "@/hooks/useActiveClientId";
 import { ENV_GROUP_LABEL, type EnvGroup } from "@/lib/constants/environment";
 import { formatNumber } from "@/lib/format";
@@ -51,15 +53,54 @@ function SettingsContent() {
   const activeClientId = useActiveClientId();
   const brandId = user?.isClientUser ? user.clientId ?? null : activeClientId;
 
-  if (brandId) {
-    return (
-      <div className="space-y-6">
-        <PageHeader title="Configuración" description="Datos de la marca: logo, nombre y contacto." />
-        <BrandProfilePanel key={brandId} clientId={brandId} />
-      </div>
-    );
-  }
+  if (brandId) return <BrandSettings key={brandId} clientId={brandId} canConfigureAi={!user?.isClientUser} />;
   return <AgencySettings />;
+}
+
+function BrandSettings({ clientId, canConfigureAi }: { clientId: string; canConfigureAi: boolean }) {
+  const [tab, setTab] = useState<"profile" | "ai">("profile");
+  const tabs = [
+    { id: "profile" as const, label: "Datos de la marca" },
+    ...(canConfigureAi ? [{ id: "ai" as const, label: "Asistente de IA" }] : []),
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Configuración" description="Ajustes de esta marca: logo, nombre, contacto y asistente." />
+
+      {tabs.length > 1 && (
+        <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#121417] rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion w-fit">
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                tab === item.id
+                  ? "bg-[#121417] text-white dark:bg-white dark:text-[#121417] shadow-xs"
+                  : "text-[#8C929D] hover:text-[#121417] dark:hover:text-white hover:bg-[#F3F4F7] dark:hover:bg-[#1E2229]"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === "profile" && <BrandProfilePanel clientId={clientId} />}
+      {tab === "ai" && canConfigureAi && (
+        <div className="bg-white dark:bg-[#121417] rounded-2xl border border-[#E2E5EB] dark:border-[#1F242D] p-5 shadow-xs">
+          <ClientAiAssistantPanel clientId={clientId} />
+        </div>
+      )}
+
+      {canConfigureAi && (
+        <p className="text-[11px] text-[#8C929D]">
+          Contactos de la empresa y conexiones: <Link href={`/crm/clients/${clientId}`} className="font-bold text-amber-600 hover:underline">ver ficha completa</Link>.
+        </p>
+      )}
+    </div>
+  );
 }
 
 function AgencySettings() {

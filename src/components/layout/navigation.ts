@@ -1,7 +1,6 @@
 import {
   Activity,
   BarChart3,
-  Building2,
   CalendarDays,
   CheckSquare,
   Inbox,
@@ -61,7 +60,6 @@ const OWNER_NAVIGATION_SECTIONS: NavSection[] = [
   {
     title: { es: "Mi Negocio", en: "My Business" },
     items: [
-      { href: ROUTES.CLIENTS, icon: Building2, label: { es: "Mi Empresa", en: "My Company" } },
       { href: ROUTES.PIPELINE, icon: KanbanSquare, label: { es: "Pipeline", en: "Pipeline" } },
       { href: ROUTES.CAMPAIGNS, icon: BarChart3, label: { es: "Mis Campañas", en: "My Campaigns" } },
     ],
@@ -77,7 +75,11 @@ const OWNER_NAVIGATION_SECTIONS: NavSection[] = [
 ];
 
 /** Rutas del portal que un vendedor no puede abrir aunque escriba la dirección a mano. */
-export const OWNER_ONLY_ROUTES: string[] = OWNER_NAVIGATION_SECTIONS.flatMap((section) => section.items.map((item) => item.href));
+export const OWNER_ONLY_ROUTES: string[] = [
+  ...OWNER_NAVIGATION_SECTIONS.flatMap((section) => section.items.map((item) => item.href)),
+  // La ficha de la empresa ya no está en el menú (sus ajustes viven en Configuración), pero sigue siendo solo del dueño.
+  ROUTES.CLIENTS,
+];
 
 export const ADMIN_NAVIGATION: NavSection[] = [
   {
