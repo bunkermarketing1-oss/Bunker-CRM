@@ -13,6 +13,15 @@ export function conversationMatchesChannel(channel: ConversationItem["channel"],
   return channel === tab && !fromComment;
 }
 
+export type CommentNetwork = "facebook" | "instagram";
+
+/** De qué red viene una conversación: sirve para separar Facebook de Instagram dentro de la pestaña Comentarios. */
+export function networkOf(channel: ConversationItem["channel"]): CommentNetwork | null {
+  if (channel === "facebook_comment" || channel === "messenger") return "facebook";
+  if (channel === "instagram_comment" || channel === "instagram") return "instagram";
+  return null;
+}
+
 function mergeMessages(existing: ConversationMessage[], incoming: ConversationMessage[]): ConversationMessage[] {
   const byId = new Map<string, ConversationMessage>();
   for (const message of existing) byId.set(message.id, message);

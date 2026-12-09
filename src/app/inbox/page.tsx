@@ -38,7 +38,7 @@ import { SocialNetworkIcon } from "@/components/common/SocialNetworkIcon";
 import { getLeadAvatarUrl } from "@/lib/avatar";
 import SlidingTabs from "@/components/ui/SlidingTabs";
 import ActionMenu, { type ActionMenuItem } from "@/components/ui/ActionMenu";
-import { conversationMatchesChannel, mergeConversations } from "@/lib/inbox-merge";
+import { conversationMatchesChannel, mergeConversations, networkOf, type CommentNetwork } from "@/lib/inbox-merge";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { findUnattendedChats } from "@/lib/unattended-chats";
 import { playAlarmClockSound } from "@/lib/alarm-sound";
@@ -651,12 +651,31 @@ function UnifiedInboxPageContent() {
   }, [fetchInbox]);
 
   // La pestaña solo filtra lo que ya está en memoria: cambiar de canal es instantáneo y no vuelve a pedir nada.
+  // En Comentarios se puede separar por red para saber de dónde viene cada uno.
+  const [commentNetwork, setCommentNetwork] = useState<CommentNetwork | "all">("all");
+  const commentConversations = useMemo(
+    () => conversations.filter((c) => conversationMatchesChannel(c.channel, "comments", c.fromComment)),
+    [conversations]
+  );
+  const commentNetworkCounts = useMemo(
+    () => ({
+      all: commentConversations.length,
+      facebook: commentConversations.filter((c) => networkOf(c.channel) === "facebook").length,
+      instagram: commentConversations.filter((c) => networkOf(c.channel) === "instagram").length,
+    }),
+    [commentConversations]
+  );
+  const showCommentNetworks = activeChannel === "comments";
+
   const activeConversations = useMemo(
     () =>
       conversations.filter(
-        (c) => conversationMatchesChannel(c.channel, activeChannel, c.fromComment) && (!searchMatchIds || searchMatchIds.has(c.id))
+        (c) =>
+          conversationMatchesChannel(c.channel, activeChannel, c.fromComment) &&
+          (activeChannel !== "comments" || commentNetwork === "all" || networkOf(c.channel) === commentNetwork) &&
+          (!searchMatchIds || searchMatchIds.has(c.id))
       ),
-    [conversations, activeChannel, searchMatchIds]
+    [conversations, activeChannel, commentNetwork, searchMatchIds]
   );
 
   const activeConversation = useMemo(() => {
@@ -1240,6 +1259,28 @@ function UnifiedInboxPageContent() {
                 className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-full pl-9 pr-3.5 py-2 text-xs text-[#121417] dark:text-white placeholder-[#8C929D] focus:outline-none focus:border-amber-500 focus:bg-white dark:focus:bg-[#121417] transition-all"
               />
             </div>
+            {showCommentNetworks && (
+              <div className="flex items-center gap-1.5 mt-2.5">
+                {([
+                  ["all", "Todos"],
+                  ["facebook", "Facebook"],
+                  ["instagram", "Instagram"],
+                ] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setCommentNetwork(value)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                      commentNetwork === value
+                        ? "bg-[#121417] text-white border-[#121417] dark:bg-white dark:text-[#121417] dark:border-white"
+                        : "bg-white dark:bg-[#121417] text-[#667085] border-[#E2E5EB] dark:border-[#2A2E37] hover:text-[#121417] dark:hover:text-white"
+                    }`}
+                  >
+                    {label} <span className="opacity-60">{commentNetworkCounts[value]}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Lista de Conversaciones con Scroll */}

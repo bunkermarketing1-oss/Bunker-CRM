@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeConversations, conversationMatchesChannel } from "../src/lib/inbox-merge.ts";
+import { mergeConversations, conversationMatchesChannel, networkOf } from "../src/lib/inbox-merge.ts";
 
 const message = (id, createdAt) => ({ id, senderName: "x", body: id, createdAt, direction: "inbound" });
 const conversation = (id, channel, lastMessageTime, messages = []) => ({
@@ -35,4 +35,12 @@ test("un chat que nació de un comentario va en Comentarios y no en su canal", (
   assert.equal(conversationMatchesChannel("messenger", "messenger", true), false);
   assert.equal(conversationMatchesChannel("messenger", "all", true), true);
   assert.equal(conversationMatchesChannel("messenger", "messenger", false), true);
+});
+
+test("cada conversación se asigna a su red (Facebook o Instagram)", () => {
+  assert.equal(networkOf("facebook_comment"), "facebook");
+  assert.equal(networkOf("messenger"), "facebook");
+  assert.equal(networkOf("instagram_comment"), "instagram");
+  assert.equal(networkOf("instagram"), "instagram");
+  assert.equal(networkOf("whatsapp"), null);
 });
