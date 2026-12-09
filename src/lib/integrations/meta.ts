@@ -25,6 +25,8 @@ export const META_SCOPES = [
   "leads_retrieval",
   "instagram_basic",
   "instagram_manage_messages",
+  // Leer y responder comentarios de Instagram desde la Bandeja.
+  "instagram_manage_comments",
 
   "pages_messaging",
 ];
@@ -310,6 +312,14 @@ export async function subscribeInstagramToMessaging(igAccountId: string, pageTok
       subscribed_fields: "messages,messaging_postbacks,message_reactions",
       access_token: pageToken,
     }),
+    { method: "POST" }
+  );
+}
+
+/** Responde en público a un comentario de Instagram (requiere `instagram_manage_comments` y el token de la Página). */
+export async function replyToInstagramComment(commentId: string, message: string, token: string) {
+  return graphFetch<{ id: string }>(
+    graphUrl(`${commentId}/replies`, { message, access_token: token }),
     { method: "POST" }
   );
 }
