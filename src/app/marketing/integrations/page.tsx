@@ -27,8 +27,7 @@ import { TwilioEnvStatusCard } from "@/components/integrations/TwilioEnvStatusCa
 import type { TwilioEnvStatus } from "@/types/integrations";
 import { ConnectSocialAccountModal } from "@/components/modals/ConnectSocialAccountModal";
 import { PageLeadgenStatus } from "@/components/integrations/PageLeadgenStatus";
-import { InstagramDiagnosisCard } from "@/components/integrations/InstagramDiagnosisCard";
-import { LeadAvatarsCard } from "@/components/integrations/LeadAvatarsCard";
+import { BrandConnectionTools } from "@/components/integrations/BrandConnectionTools";
 import { ClientOnboardingWizardModal } from "@/components/modals/ClientOnboardingWizardModal";
 import { SocialNetworkIcon } from "@/components/common/SocialNetworkIcon";
 
@@ -75,15 +74,19 @@ interface ClientItem {
   _count?: { leads: number };
 }
 
-export default function IntegrationsPage() {
+/** `embedded`: se muestra dentro de otra pantalla (Configuración de la marca), que ya trae su propio título. */
+// Con este número de cuentas o menos en una marca, no se muestran los filtros por tipo ni el buscador.
+const FILTER_BAR_MIN_ACCOUNTS = 6;
+
+export default function IntegrationsPage({ embedded = false }: { embedded?: boolean }) {
   return (
     <Suspense fallback={<div className="p-8 text-center text-sm text-[#667085]">Cargando integraciones y canales...</div>}>
-      <IntegrationsPageContent />
+      <IntegrationsPageContent embedded={embedded} />
     </Suspense>
   );
 }
 
-function IntegrationsPageContent() {
+function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
   const router = useRouter();
   const [integrations, setIntegrations] = useState<any[]>([]);
   const [, setCredentialStatus] = useState<any>({});
@@ -457,14 +460,16 @@ function IntegrationsPageContent() {
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Header Ejecutivo */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#E8E6DF]">
-        <div>
-          <h1 className="text-2xl font-semibold text-[#1F1E1D] tracking-tight">
-            Centro de Redes & Pautas por Cliente
-          </h1>
-          <p className="text-xs text-[#6B6966] mt-0.5">
-            Organiza las cuentas de Meta Ads, Instagram y TikTok de cada cliente para que sus prospectos entren en tiempo real.
-          </p>
-        </div>
+        {!embedded && (
+          <div>
+            <h1 className="text-2xl font-semibold text-[#1F1E1D] tracking-tight">
+              Centro de Redes & Pautas por Cliente
+            </h1>
+            <p className="text-xs text-[#6B6966] mt-0.5">
+              Organiza las cuentas de Meta Ads, Instagram y TikTok de cada cliente para que sus prospectos entren en tiempo real.
+            </p>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Selector de Marca / Empresa para Aislamiento Total */}
@@ -524,7 +529,7 @@ function IntegrationsPageContent() {
           >
             <Plus className="w-4 h-4" />
             <span>
-              {activeClient ? `+ Vincular a ${activeClient.name}` : "+ Vincular Canal"}
+              {activeClient ? "+ Vincular canal" : "+ Vincular Canal"}
             </span>
           </button>
         </div>
@@ -546,8 +551,7 @@ function IntegrationsPageContent() {
         </div>
       )}
 
-      {activeClient && <InstagramDiagnosisCard clientId={activeClient.id} />}
-      {activeClient && <LeadAvatarsCard clientId={activeClient.id} />}
+      {activeClient && <BrandConnectionTools clientId={activeClient.id} />}
 
       {/* Selector de vista: solo en el portafolio de la agencia. Dentro de una marca se ve únicamente lo de esa marca:
           la lista de todas las empresas y las llaves de las plataformas no le pertenecen. */}
@@ -656,8 +660,14 @@ function IntegrationsPageContent() {
             </div>
           )}
 
-          {/* Barra de Filtros y Búsqueda de Canales */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-white rounded-2xl border border-[#E8E6DF] shadow-sm">
+          {/* Barra de Filtros y Búsqueda de Canales: con pocas cuentas (una marca normal tiene 3 o 4) los filtros y el buscador solo estorban: se esconden. */}
+          <div
+            className={
+              activeClient && allConnectedAccounts.filter((a) => a.externalId !== "meta_master_user" && a.clientId === activeClient.id).length <= FILTER_BAR_MIN_ACCOUNTS
+                ? "hidden"
+                : "flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-white rounded-2xl border border-[#E8E6DF] shadow-sm"
+            }
+          >
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
               <button
                 onClick={() => setChannelTypeFilter("all")}

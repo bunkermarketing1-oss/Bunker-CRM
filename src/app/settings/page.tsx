@@ -96,7 +96,7 @@ function BrandSettings({ clientId, canConfigureAi }: { clientId: string; canConf
       )}
 
       {tab === "profile" && <BrandProfilePanel clientId={clientId} />}
-      {tab === "connections" && canConfigureAi && <IntegrationsPage />}
+      {tab === "connections" && canConfigureAi && <IntegrationsPage embedded />}
       {tab === "ai" && canConfigureAi && (
         <div className="bg-white dark:bg-[#121417] rounded-2xl border border-[#E2E5EB] dark:border-[#1F242D] p-5 shadow-xs">
           <ClientAiAssistantPanel clientId={clientId} />
