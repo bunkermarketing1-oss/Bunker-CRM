@@ -120,6 +120,7 @@ export async function GET(req: NextRequest) {
       channel: channelFilter,
       search: searchFilter,
       limit: 500,
+      light: searchParams.get("light") === "1",
       triggerSync: shouldSync,
       isClientUser: Boolean(user!.isClientUser),
     });

@@ -340,6 +340,7 @@ const EMPTY_CHANNEL_HINTS: Record<string, string> = {
   sms: "Sin mensajes SMS. Posiblemente esta marca no tiene una línea telefónica asignada.",
 };
 
+const INBOX_POLL_MS = 45_000;
 const UNATTENDED_REMINDER_MS = 5 * 60 * 1000;
 const UNATTENDED_SILENCE_MS = 10 * 60 * 1000;
 
@@ -592,6 +593,8 @@ function UnifiedInboxPageContent() {
         if (!isClient && activeClientId !== "all") params.set("clientId", activeClientId);
         if (debouncedSearch) params.set("search", debouncedSearch);
         if (triggerSync) params.set("sync", "true");
+        // Los sondeos de fondo piden solo lo más reciente: la lista completa ya está en pantalla.
+        if (isSilent) params.set("light", "1");
 
         const res = await fetch(`/api/inbox?${params.toString()}`, {
           signal: controller.signal,
@@ -639,10 +642,17 @@ function UnifiedInboxPageContent() {
   // Carga inicial ultra rápida desde base de datos y sondeo periódico en segundo plano
   useEffect(() => {
     fetchInbox(false, false);
+    // Sondeo cada 45 s y solo con la pestaña a la vista: a 10 s y con la pestaña oculta, cada usuario descargaba
+    // varios MB por minuto y la base llegó a exceder su cuota de datos (Supabase restringió el servicio).
     const interval = setInterval(() => {
-      fetchInbox(true, false);
-    }, 10000);
+      if (document.visibilityState === "visible") fetchInbox(true, false);
+    }, INBOX_POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") fetchInbox(true, false);
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
+      document.removeEventListener("visibilitychange", onVisible);
       clearInterval(interval);
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();

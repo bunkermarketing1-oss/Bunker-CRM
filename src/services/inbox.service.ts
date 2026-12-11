@@ -23,6 +23,8 @@ interface GetInboxOptions {
   channel?: string;
   search?: string;
   limit?: number;
+  /** Sondeo de fondo: solo los mensajes más recientes, para no descargar toda la lista cada vez. */
+  light?: boolean;
   triggerSync?: boolean;
   isClientUser?: boolean;
 }
@@ -36,7 +38,8 @@ interface GetInboxOptions {
 const clientLastSyncMap = new Map<string, number>();
 const AUTO_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
 // Mensajes más recientes que se leen (por el índice de fecha, es instantáneo) para armar la lista.
-const INBOX_MAX_MESSAGES = 3000;
+const INBOX_MAX_MESSAGES = 1500;
+const INBOX_LIGHT_MAX_MESSAGES = 300;
 
 const MESSAGE_INCLUDE = {
   client: { select: { id: true, name: true } },
@@ -61,7 +64,7 @@ export async function getInboxConversations(
   targetClientId: string | null,
   options: GetInboxOptions = {}
 ): Promise<InboxResponse> {
-  const { channel = "all", search = "", limit = 500, triggerSync = false, isClientUser = false } = options;
+  const { channel = "all", search = "", limit = 500, triggerSync = false, isClientUser = false, light = false } = options;
   const cleanSearch = search.trim();
 
   // 1. Obtener cuentas conectadas vinculadas
@@ -204,7 +207,7 @@ export async function getInboxConversations(
       .slice(0, take);
   };
 
-  const dbMessages = await findScopedMessages(messageWhere, Math.max(limit, INBOX_MAX_MESSAGES));
+  const dbMessages = await findScopedMessages(messageWhere, light ? INBOX_LIGHT_MAX_MESSAGES : Math.max(limit, INBOX_MAX_MESSAGES));
 
   // Si no hay mensajes y es la primera carga sin sync explícito, sincronizar si hay cuentas conectadas
   if (dbMessages.length === 0 && !triggerSync && !cleanSearch && channel === "all") {
