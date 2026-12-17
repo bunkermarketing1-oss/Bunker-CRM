@@ -428,18 +428,22 @@ export async function sendMetaOutboundReply(params: SendOutboundParams) {
     ? `${body}\n${imageUrl}`
     : (imageUrl || body || "[Archivo adjunto]");
 
-  const savedMessage = await prisma.message.create({
-    data: {
-      organizationId,
-      clientId: targetClientId || successfulAccount.clientId || null,
-      leadId: leadId || null,
-      channel: isInstagram ? MESSAGE_CHANNEL.INSTAGRAM : MESSAGE_CHANNEL.MESSENGER,
-      direction: MESSAGE_DIRECTION.OUTBOUND,
-      recipient,
-      body: messageBody,
-      providerMsgId: sendResult.message_id,
-      status: MESSAGE_STATUS.SENT,
-    },
+  // Si la sincronización llegó antes y ya guardó este mensaje (con el sentido equivocado), se corrige en vez de fallar.
+  const outboundData = {
+    organizationId,
+    clientId: targetClientId || successfulAccount.clientId || null,
+    leadId: leadId || null,
+    channel: isInstagram ? MESSAGE_CHANNEL.INSTAGRAM : MESSAGE_CHANNEL.MESSENGER,
+    direction: MESSAGE_DIRECTION.OUTBOUND,
+    recipient,
+    body: messageBody,
+    providerMsgId: sendResult.message_id,
+    status: MESSAGE_STATUS.SENT,
+  };
+  const savedMessage = await prisma.message.upsert({
+    where: { providerMsgId: sendResult.message_id },
+    create: outboundData,
+    update: { direction: MESSAGE_DIRECTION.OUTBOUND, status: MESSAGE_STATUS.SENT, leadId: leadId || undefined },
   });
 
   return savedMessage;
@@ -633,11 +637,14 @@ export async function syncConnectedPageConversations(connectedAccountId: string)
           ? (attachmentUrl ? `${msg.message}\n${attachmentUrl}` : msg.message)
           : (attachmentUrl || "[Mensaje multimedia]");
 
-        const syncedDirection =
+        // En Instagram el id con el que Meta firma los mensajes de la marca no siempre coincide con el id de la cuenta
+        // conectada. Si ya sabemos quién es el cliente, todo mensaje que no sea suyo lo mandó la marca.
+        const customerKnown = Boolean(customer.id) && customer.id !== conv.id && !customer.id.startsWith("t_");
+        const sentByBrand =
           msg.from?.id === account.externalId ||
-          (Boolean(msg.from?.name && account.accountName) && msg.from!.name!.toLowerCase() === account.accountName!.toLowerCase())
-            ? MESSAGE_DIRECTION.OUTBOUND
-            : MESSAGE_DIRECTION.INBOUND;
+          (customerKnown && Boolean(msg.from?.id) && msg.from!.id !== customer.id) ||
+          (Boolean(msg.from?.name && account.accountName) && msg.from!.name!.toLowerCase() === account.accountName!.toLowerCase());
+        const syncedDirection = sentByBrand ? MESSAGE_DIRECTION.OUTBOUND : MESSAGE_DIRECTION.INBOUND;
         if (
           isInstagram &&
           (await isDuplicateInstagramMessage({
