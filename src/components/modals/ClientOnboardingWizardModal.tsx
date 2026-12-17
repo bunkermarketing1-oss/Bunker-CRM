@@ -6,6 +6,7 @@ import {
   Building2,
   UserCheck,
   Share2,
+  Search,
   Sparkles,
   Check,
   ChevronRight,
@@ -66,6 +67,11 @@ export function ClientOnboardingWizardModal({
   // Step 3: Redes & Pauta
   const [selectedAccountId, setSelectedAccountId] = useState<string>("");
   const [manualAdAccountId, setManualAdAccountId] = useState<string>("");
+  const [accountSearch, setAccountSearch] = useState<string>("");
+  const filteredAgencyAccounts = agencyAccounts.filter((acc) => {
+    const term = accountSearch.trim().toLowerCase();
+    return !term || `${acc.accountName} ${acc.externalId}`.toLowerCase().includes(term);
+  });
 
   // Step 4: Activación comercial
   const [createInitialDeal, setCreateInitialDeal] = useState(true);
@@ -444,83 +450,76 @@ export function ClientOnboardingWizardModal({
           {/* PASO 3: REDES & CUENTA PUBLICITARIA */}
           {currentStep === 3 && (
             <div className="space-y-4 animate-in fade-in duration-200">
-              <div className="p-3.5 rounded-2xl bg-[#FAF9F5] border border-[#ECEAE3] text-xs text-[#6B6861] flex items-start gap-2.5">
-                <Share2 className="w-4 h-4 text-[#D97757] flex-shrink-0 mt-0.5" />
-                <div>
-                  <strong>Paso 3:</strong> Vincula la cuenta publicitaria o página social del cliente.
-                  <p className="mt-0.5 text-[11px] text-[#8C887E]">
-                    Al vincularla, los leads generados por sus anuncios entrarán automáticamente a este cliente y el dueño podrá ver sus métricas en su portal.
-                  </p>
-                </div>
+              <div>
+                <p className="text-sm font-semibold text-[#141414]">Vincula una cuenta de este cliente</p>
+                <p className="mt-0.5 text-xs text-[#6B6861]">
+                  Así sus anuncios y mensajes entran a este cliente. Puedes omitirlo y hacerlo después.
+                </p>
               </div>
 
               {agencyAccounts.length > 0 ? (
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-[#141414]">
-                    Seleccionar cuenta del Portafolio de la Agencia:
-                  </label>
-                  <div className="space-y-2 max-h-48 overflow-y-auto">
-                    {agencyAccounts.map((acc) => (
-                      <label
-                        key={acc.id}
-                        className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
-                          selectedAccountId === acc.id
-                            ? "bg-[#FAF0D7] border-[#D4AF37] text-[#141414]"
-                            : "bg-[#F6F5F2] border-[#ECEAE3] text-[#4D4C48] hover:bg-[#FAF9F5]"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <input
-                            type="radio"
-                            name="account"
-                            checked={selectedAccountId === acc.id}
-                            onChange={() => {
-                              setSelectedAccountId(acc.id);
-                              setManualAdAccountId("");
-                            }}
-                            className="text-[#D97757] focus:ring-0"
-                          />
-                          <div>
-                            <div className="font-semibold text-xs">{acc.accountName}</div>
-                            <div className="text-[10px] text-[#8C887E] font-mono">
-                              {acc.providerName} · ID: {acc.externalId}
-                            </div>
-                          </div>
-                        </div>
-                        <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-[#ECEAE3]">
-                          Disponible
-                        </span>
-                      </label>
-                    ))}
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-[#8C887E] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="search"
+                      value={accountSearch}
+                      onChange={(e) => setAccountSearch(e.target.value)}
+                      placeholder="Buscar por nombre o ID"
+                      className="w-full bg-[#F6F5F2] border border-[#ECEAE3] rounded-xl pl-9 pr-3 py-2 text-sm text-[#141414] focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                    {filteredAgencyAccounts.length === 0 && (
+                      <p className="text-xs text-[#8C887E] px-1 py-2">Ninguna cuenta coincide con la búsqueda.</p>
+                    )}
+                    {filteredAgencyAccounts.map((acc) => {
+                      const selected = selectedAccountId === acc.id;
+                      return (
+                        <button
+                          type="button"
+                          key={acc.id}
+                          onClick={() => {
+                            setSelectedAccountId(selected ? "" : acc.id);
+                            setManualAdAccountId("");
+                          }}
+                          className={`w-full text-left px-3 py-2.5 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                            selected
+                              ? "bg-[#FAF0D7] border-[#D4AF37]"
+                              : "bg-white border-[#ECEAE3] hover:bg-[#FAF9F5]"
+                          }`}
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-sm font-medium text-[#141414] truncate">{acc.accountName}</span>
+                            <span className="block text-xs text-[#8C887E] truncate">
+                              {acc.providerName} · {acc.externalId}
+                            </span>
+                          </span>
+                          {selected && <Check className="w-4 h-4 text-[#D4AF37] flex-shrink-0" />}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ) : (
-                <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1">
-                  <strong>No hay cuentas sin asignar en el portafolio.</strong>
-                  <p className="text-[11px] text-amber-800">
-                    Puedes ingresar el ID de la cuenta de anuncios directamente abajo para asociarla.
-                  </p>
-                </div>
+                <p className="text-xs text-[#6B6861] bg-[#FAF9F5] border border-[#ECEAE3] rounded-xl px-3 py-2.5">
+                  No hay cuentas libres en el portafolio. Posiblemente falta conectar Meta en Conexiones; mientras tanto pega el ID abajo.
+                </p>
               )}
 
-              <div className="pt-2 border-t border-[#F4F3EE]">
-                <label className="block text-xs font-semibold text-[#141414] mb-1 flex items-center justify-between">
-                  <span>O ingresar ID de Cuenta Publicitaria de Meta / TikTok:</span>
-                  <span className="text-[10px] text-[#8C887E] font-normal">ej. 5194920503935574</span>
-                </label>
+              <div className="pt-3 border-t border-[#F4F3EE]">
+                <label className="block text-xs font-medium text-[#4D4C48] mb-1">¿No la ves? Pega el ID de la cuenta de anuncios</label>
                 <input
                   type="text"
-                  placeholder="ID numérico de la cuenta en Meta Business Suite"
+                  inputMode="numeric"
+                  placeholder="Ej. 5194920503935574"
                   value={manualAdAccountId}
                   onChange={(e) => {
                     setManualAdAccountId(e.target.value);
                     setSelectedAccountId("");
                   }}
-                  className="w-full bg-[#F6F5F2] border border-[#ECEAE3] rounded-xl px-3 py-2 text-xs text-[#141414] focus:outline-none focus:border-[#D4AF37] font-mono"
+                  className="w-full bg-[#F6F5F2] border border-[#ECEAE3] rounded-xl px-3 py-2 text-sm text-[#141414] focus:outline-none focus:border-[#D4AF37]"
                 />
-                <p className="text-[11px] text-[#8C887E] mt-1">
-                  💡 Este es el identificador que aparece en el Business Manager junto al nombre de la cuenta (ej. *Workshop Carrito Naranja*).
-                </p>
               </div>
             </div>
           )}
