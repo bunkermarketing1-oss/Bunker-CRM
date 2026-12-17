@@ -44,8 +44,8 @@ export function useLeadAvatars(clientId: string) {
         total.firstError ??= batch.firstError;
         total.remaining = batch.remaining;
         setSummary({ ...total });
-        // Si la tanda no guardó ninguna foto y todo falló, repetir no ayuda: se avisa el motivo.
-        if (batch.remaining === 0 || batch.checked === 0 || (batch.updated === 0 && batch.failed === batch.checked)) break;
+        // Si la tanda no guardó ninguna foto, repetir no ayuda (volvería a elegir los mismos contactos): se avisa el motivo.
+        if (batch.remaining === 0 || batch.checked === 0 || batch.updated === 0) break;
       }
     } catch {
       setError("No se pudieron actualizar las fotos. Revisa tu conexión.");
