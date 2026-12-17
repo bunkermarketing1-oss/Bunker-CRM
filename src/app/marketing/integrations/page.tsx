@@ -916,7 +916,7 @@ function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
                       </div>
 
                       {/* ID Externo y Acción de Eliminar */}
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#82807C] font-mono bg-[#FAF9F5] px-3 py-1.5 rounded-xl border border-[#F0EEE6]">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#82807C] bg-[#FAF9F5] px-3 py-1.5 rounded-xl border border-[#F0EEE6]">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span>ID:</span>
                           <span className="truncate text-[#1F1E1D] font-medium">{acc.externalId || acc.id}</span>
@@ -1505,7 +1505,7 @@ function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
                     <div className="mt-4 p-3 rounded-xl bg-[#FAF9F5] border border-[#E8E6DF] text-[11px] space-y-1.5">
                       <div className="flex items-center justify-between text-[#82807C]">
                         <span>Última sincronización:</span>
-                        <span className="text-[#1F1E1D] font-mono">
+                        <span className="text-[#1F1E1D]">
                           {it.lastSyncAt ? new Date(it.lastSyncAt).toLocaleString() : "Sin sincronizar"}
                         </span>
                       </div>
@@ -1609,7 +1609,7 @@ function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
                   placeholder="Token o clave oficial..."
                   value={creds.apiKey}
                   onChange={(e) => setCreds({ ...creds, apiKey: e.target.value })}
-                  className="w-full bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757] font-mono"
+                  className="w-full bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
                 />
               </div>
 
@@ -1622,7 +1622,7 @@ function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
                   placeholder="ej. act_1234567890"
                   value={creds.accountId}
                   onChange={(e) => setCreds({ ...creds, accountId: e.target.value })}
-                  className="w-full bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757] font-mono"
+                  className="w-full bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
                 />
               </div>
 
