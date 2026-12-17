@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, Suspense } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -78,15 +79,15 @@ interface ClientItem {
 // Con este número de cuentas o menos en una marca, no se muestran los filtros por tipo ni el buscador.
 const FILTER_BAR_MIN_ACCOUNTS = 6;
 
-export default function IntegrationsPage({ embedded = false }: { embedded?: boolean }) {
+export default function IntegrationsPage({ embedded = false, actionsSlot = null }: { embedded?: boolean; actionsSlot?: HTMLElement | null }) {
   return (
     <Suspense fallback={<div className="p-8 text-center text-sm text-[#667085]">Cargando integraciones y canales...</div>}>
-      <IntegrationsPageContent embedded={embedded} />
+      <IntegrationsPageContent embedded={embedded} actionsSlot={actionsSlot} />
     </Suspense>
   );
 }
 
-function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
+function IntegrationsPageContent({ embedded, actionsSlot }: { embedded: boolean; actionsSlot: HTMLElement | null }) {
   const router = useRouter();
   const [integrations, setIntegrations] = useState<any[]>([]);
   const [, setCredentialStatus] = useState<any>({});
@@ -462,21 +463,7 @@ function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
     setSocialModalOpen(true);
   };
 
-  return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Header Ejecutivo */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#E8E6DF]">
-        {!embedded && (
-          <div>
-            <h1 className="text-2xl font-semibold text-[#1F1E1D] tracking-tight">
-              Centro de Redes & Pautas por Cliente
-            </h1>
-            <p className="text-xs text-[#6B6966] mt-0.5">
-              Organiza las cuentas de Meta Ads, Instagram y TikTok de cada cliente para que sus prospectos entren en tiempo real.
-            </p>
-          </div>
-        )}
-
+  const actionsGroup = (
         <div className={`flex flex-wrap items-center gap-2.5 ${embedded && activeClient ? "w-full" : ""}`}>
           {/* Selector de Marca / Empresa para Aislamiento Total */}
           {clients.length > 1 && (
@@ -546,6 +533,25 @@ function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
             </div>
           )}
         </div>
+  );
+  const portaled = embedded && !!actionsSlot;
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Header Ejecutivo */}
+      <div className={portaled ? "hidden" : "flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#E8E6DF]"}>
+        {!embedded && (
+          <div>
+            <h1 className="text-2xl font-semibold text-[#1F1E1D] tracking-tight">
+              Centro de Redes & Pautas por Cliente
+            </h1>
+            <p className="text-xs text-[#6B6966] mt-0.5">
+              Organiza las cuentas de Meta Ads, Instagram y TikTok de cada cliente para que sus prospectos entren en tiempo real.
+            </p>
+          </div>
+        )}
+
+        {portaled ? createPortal(actionsGroup, actionsSlot) : actionsGroup}
       </div>
 
       {feedback && (

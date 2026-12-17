@@ -62,6 +62,7 @@ function BrandSettings({ clientId, canConfigureAi }: { clientId: string; canConf
   const searchParams = useSearchParams();
   const initialTab = canConfigureAi && searchParams.get("tab") === "connections" ? "connections" : "profile";
   const [tab, setTab] = useState<"profile" | "connections" | "ai">(initialTab);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
   const tabs = [
     { id: "profile" as const, label: "Datos de la marca" },
     ...(canConfigureAi
@@ -77,6 +78,7 @@ function BrandSettings({ clientId, canConfigureAi }: { clientId: string; canConf
       <PageHeader title="Configuración" description="Ajustes de esta marca: logo, nombre, contacto, conexiones y asistente." />
 
       {tabs.length > 1 && (
+        <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#121417] rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion w-fit">
           {tabs.map((item) => (
             <button
@@ -93,10 +95,12 @@ function BrandSettings({ clientId, canConfigureAi }: { clientId: string; canConf
             </button>
           ))}
         </div>
+        {tab === "connections" && <div ref={setActionsSlot} className="flex flex-1 min-w-0 items-center" />}
+        </div>
       )}
 
       {tab === "profile" && <BrandProfilePanel clientId={clientId} />}
-      {tab === "connections" && canConfigureAi && <IntegrationsPage embedded />}
+      {tab === "connections" && canConfigureAi && <IntegrationsPage embedded actionsSlot={actionsSlot} />}
       {tab === "ai" && canConfigureAi && (
         <div className="bg-white dark:bg-[#121417] rounded-2xl border border-[#E2E5EB] dark:border-[#1F242D] p-5 shadow-xs">
           <ClientAiAssistantPanel clientId={clientId} />
