@@ -21,7 +21,7 @@ export function LeadAvatarsCard({ clientId }: { clientId: string }) {
           className="px-3 py-1.5 rounded-full bg-[#121417] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-black transition-colors cursor-pointer disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          {loading ? "Trayendo fotos…" : "Traer fotos"}
+          {loading ? `Trayendo fotos… (${summary?.updated ?? 0})` : "Traer fotos"}
         </button>
       </div>
 
