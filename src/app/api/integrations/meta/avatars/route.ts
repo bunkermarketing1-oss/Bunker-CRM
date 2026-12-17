@@ -7,7 +7,7 @@ import { backfillLeadAvatars } from "@/services/lead-avatars.service";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const bodySchema = z.object({ clientId: z.string().uuid("Marca inválida.") });
+const bodySchema = z.object({ clientId: z.string().uuid("Marca inválida."), before: z.string().datetime().optional() });
 
 /**
  * POST /api/integrations/meta/avatars
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Marca no encontrada." }, { status: 404 });
     }
 
-    const result = await backfillLeadAvatars(user!.organizationId, parsed.data.clientId);
+    const result = await backfillLeadAvatars(user!.organizationId, parsed.data.clientId, parsed.data.before ? new Date(parsed.data.before) : undefined);
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
     console.error("POST /api/integrations/meta/avatars error:", error);
