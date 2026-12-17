@@ -27,7 +27,7 @@ import { TwilioEnvStatusCard } from "@/components/integrations/TwilioEnvStatusCa
 import type { TwilioEnvStatus } from "@/types/integrations";
 import { ConnectSocialAccountModal } from "@/components/modals/ConnectSocialAccountModal";
 import { PageLeadgenStatus } from "@/components/integrations/PageLeadgenStatus";
-import { BrandConnectionTools } from "@/components/integrations/BrandConnectionTools";
+import { BrandToolPanel, BrandToolsMenu, useBrandTool } from "@/components/integrations/BrandConnectionTools";
 import { ClientOnboardingWizardModal } from "@/components/modals/ClientOnboardingWizardModal";
 import { SocialNetworkIcon } from "@/components/common/SocialNetworkIcon";
 
@@ -140,6 +140,7 @@ function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
   // Social Quick Connect Modal
   const [socialModalOpen, setSocialModalOpen] = useState(false);
   const [activeSocialProvider, setActiveSocialProvider] = useState<string>("meta");
+  const brandTool = useBrandTool();
   const [modalClientId, setModalClientId] = useState<string>("");
 
   // Wizard Modal
@@ -476,7 +477,7 @@ function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className={`flex flex-wrap items-center gap-2.5 ${embedded && activeClient ? "w-full" : ""}`}>
           {/* Selector de Marca / Empresa para Aislamiento Total */}
           {clients.length > 1 && (
             <div className="flex items-center gap-2 px-3 py-2 bg-white rounded-xl border border-[#E8E6DF] shadow-sm">
@@ -537,6 +538,13 @@ function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
               {activeClient ? "+ Vincular canal" : "+ Vincular Canal"}
             </span>
           </button>
+
+          {/* Herramientas de la marca: en la misma fila, a la derecha. El resultado se muestra debajo. */}
+          {activeClient && (
+            <div className="ml-auto">
+              <BrandToolsMenu state={brandTool} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -556,7 +564,7 @@ function IntegrationsPageContent({ embedded }: { embedded: boolean }) {
         </div>
       )}
 
-      {activeClient && <BrandConnectionTools clientId={activeClient.id} />}
+      {activeClient && <BrandToolPanel clientId={activeClient.id} state={brandTool} />}
 
       {/* Selector de vista: solo en el portafolio de la agencia. Dentro de una marca se ve únicamente lo de esa marca:
           la lista de todas las empresas y las llaves de las plataformas no le pertenecen. */}
