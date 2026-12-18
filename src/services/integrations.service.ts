@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { listMetaAdAccounts, listMetaPages } from "@/lib/integrations/meta";
+import { discoverWhatsAppNumbers, inspectWhatsAppId } from "@/lib/integrations/whatsapp-lines";
 import { provisionTwilioVoiceCredentials } from "@/lib/integrations/twilio";
 import { subscribeMetaPagesToLeadgen } from "@/services/meta-leads.service";
 import { ENV_VARS, TWILIO_SMS_ENV_VARS, TWILIO_VOICE_ENV_VARS } from "@/lib/constants/environment";
@@ -13,7 +14,7 @@ import {
   INTEGRATION_STATUS,
 } from "@/lib/constants/integrations";
 import type { ConnectAccountInput } from "@/lib/validations/integrations";
-import type { ConnectedAccountSummary, TwilioEnvStatus } from "@/types/integrations";
+import type { ConnectedAccountSummary, TwilioEnvStatus, WhatsAppLinesResult } from "@/types/integrations";
 
 /** Error de negocio con el status HTTP que la ruta debe responder. */
 export class ConnectedAccountError extends Error {
@@ -133,6 +134,108 @@ export async function ensureTwilioRuntimeConfig(): Promise<void> {
   await twilioRuntimePromise;
 }
 
+async function getSavedWhatsAppTokenEnc(organizationId: string): Promise<string | null> {
+  const saved = await prisma.connectedAccount.findFirst({
+    where: { organizationId, accountType: ACCOUNT_TYPE.WHATSAPP_BUSINESS, accessTokenEnc: { not: null } },
+    orderBy: { updatedAt: "desc" },
+    select: { accessTokenEnc: true },
+  });
+  return saved?.accessTokenEnc ?? null;
+}
+
+async function getSavedWhatsAppToken(organizationId: string): Promise<string | null> {
+  const enc = await getSavedWhatsAppTokenEnc(organizationId);
+  if (!enc) return null;
+  try {
+    return decryptSecret(enc);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Antes de guardar una línea de WhatsApp la verifica contra Meta: que el ID sea el de un número (no el de la cuenta),
+ * que el token lo alcance y que no pertenezca ya a otra marca. Así los errores se explican al vincular, no al enviar.
+ */
+async function prepareWhatsAppLink(organizationId: string, input: ConnectAccountInput): Promise<ConnectAccountInput> {
+  if (input.accountType !== ACCOUNT_TYPE.WHATSAPP_BUSINESS) return input;
+
+  const token = input.accessToken?.trim() || (await getSavedWhatsAppToken(organizationId));
+  if (!token) {
+    throw new ConnectedAccountError(
+      "Falta el token. Genera uno permanente en Meta (Usuarios del sistema → Generar token, con whatsapp_business_messaging y whatsapp_business_management) y pégalo aquí.",
+      400
+    );
+  }
+
+  const inspected = await inspectWhatsAppId(input.externalId, token);
+  if (inspected.kind === "waba") {
+    const list = inspected.numbers.map((n) => `${n.displayPhone} → ${n.id}`).join(", ");
+    throw new ConnectedAccountError(
+      `Ese ID es el de la cuenta de WhatsApp, no el del número.${list ? ` Usa el ID del número: ${list}.` : ""}`,
+      400
+    );
+  }
+  if (inspected.kind === "unreachable") {
+    throw new ConnectedAccountError(
+      `Meta no deja usar ese ID con este token (${inspected.error}). Posiblemente el ID está mal o la cuenta de WhatsApp no está asignada al usuario del sistema que generó el token. Usa "Buscar mis números" para ver cuáles sí puedes vincular.`,
+      400
+    );
+  }
+
+  const existing = await prisma.connectedAccount.findFirst({
+    where: { organizationId, accountType: ACCOUNT_TYPE.WHATSAPP_BUSINESS, externalId: input.externalId },
+    select: { clientId: true, client: { select: { name: true } } },
+  });
+  if (existing?.clientId && input.clientId && existing.clientId !== input.clientId) {
+    throw new ConnectedAccountError(
+      `Esta línea (${inspected.phone.displayPhone}) ya está vinculada a ${existing.client?.name ?? "otra marca"}. Desvincúlala allí primero.`,
+      409
+    );
+  }
+
+  const autoName = !input.accountName || input.accountName.startsWith("WhatsApp ");
+  return { ...input, accountName: autoName ? inspected.phone.displayPhone : input.accountName };
+}
+
+/** Números de WhatsApp que el token (el pegado o el guardado) puede usar, marcando cuáles ya están vinculados. */
+export async function discoverWhatsAppLines(organizationId: string, providedToken?: string): Promise<WhatsAppLinesResult> {
+  const token = providedToken?.trim() || (await getSavedWhatsAppToken(organizationId));
+  if (!token) {
+    throw new ConnectedAccountError("Pega el token de Meta para buscar tus números.", 400);
+  }
+  const discovery = await discoverWhatsAppNumbers(token);
+  if (!discovery.valid) {
+    return { lines: [], tokenError: discovery.error, tokenIsPermanent: false };
+  }
+
+  const ids = discovery.wabas.flatMap((w) => w.numbers.map((n) => n.id));
+  const linked = ids.length
+    ? await prisma.connectedAccount.findMany({
+        where: { organizationId, accountType: ACCOUNT_TYPE.WHATSAPP_BUSINESS, externalId: { in: ids } },
+        select: { externalId: true, clientId: true, client: { select: { name: true } } },
+      })
+    : [];
+  const linkedById = new Map(linked.map((l) => [l.externalId, l]));
+
+  return {
+    tokenError: null,
+    tokenIsPermanent: discovery.permanent,
+    lines: discovery.wabas.flatMap((w) =>
+      w.numbers.map((n) => ({
+        phoneNumberId: n.id,
+        displayPhone: n.displayPhone,
+        verifiedName: n.verifiedName,
+        qualityRating: n.qualityRating,
+        wabaId: w.wabaId,
+        wabaName: w.wabaName,
+        linkedClientId: linkedById.get(n.id)?.clientId ?? null,
+        linkedClientName: linkedById.get(n.id)?.client?.name ?? null,
+      }))
+    ),
+  };
+}
+
 /** Nunca incluye `accessTokenEnc`: esta forma es la que viaja al navegador. */
 const accountSummarySelect = {
   id: true,
@@ -150,8 +253,9 @@ const accountSummarySelect = {
  */
 export async function connectAccount(
   actor: Actor,
-  input: ConnectAccountInput
+  rawInput: ConnectAccountInput
 ): Promise<{ account: ConnectedAccountSummary; clientName: string | null }> {
+  const input = await prepareWhatsAppLink(actor.organizationId, rawInput);
   let clientName: string | null = null;
   if (input.clientId) {
     const client = await prisma.client.findFirst({
@@ -168,16 +272,7 @@ export async function connectAccount(
   // El token de WhatsApp es del usuario del sistema de la agencia y sirve para todas sus líneas:
   // si no se pega uno, se reutiliza el ya guardado para no pedirlo cada vez.
   if (!tokenEnc && input.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS) {
-    const saved = await prisma.connectedAccount.findFirst({
-      where: {
-        organizationId: actor.organizationId,
-        accountType: ACCOUNT_TYPE.WHATSAPP_BUSINESS,
-        accessTokenEnc: { not: null },
-      },
-      orderBy: { updatedAt: "desc" },
-      select: { accessTokenEnc: true },
-    });
-    tokenEnc = saved?.accessTokenEnc ?? null;
+    tokenEnc = await getSavedWhatsAppTokenEnc(actor.organizationId);
   }
 
   return prisma.$transaction(async (tx) => {

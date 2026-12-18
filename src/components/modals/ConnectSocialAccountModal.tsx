@@ -26,6 +26,8 @@ import {
 } from "@/lib/constants/integrations";
 import { useActiveClientId } from "@/hooks/useActiveClientId";
 import { useConnectSocialAccount } from "@/hooks/useConnectSocialAccount";
+import { useWhatsAppLines } from "@/hooks/useWhatsAppLines";
+import type { WhatsAppLine } from "@/types/integrations";
 import { SocialNetworkIcon } from "@/components/common/SocialNetworkIcon";
 
 export interface ClientOption {
@@ -80,6 +82,8 @@ export function ConnectSocialAccountModal({
   const [refreshingCatalog, setRefreshingCatalog] = useState<boolean>(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const { search: searchWaLines, searching: searchingWaLines, result: waLinesResult, error: waLinesError } = useWhatsAppLines();
+  const [linkingWaId, setLinkingWaId] = useState<string | null>(null);
   const [brandViewChoice, setBrandViewChoice] = useState<"mine" | "available" | null>(null);
   const [channelFilter, setChannelFilter] = useState<ChannelFilterType>("all");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -299,7 +303,6 @@ export function ConnectSocialAccountModal({
       });
       return;
     }
-    const hasSavedWaToken = channels.some((c) => c.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS);
     if (isWhatsApp && !manualAccessToken.trim() && !hasSavedWaToken) {
       setFeedback({ type: "error", message: "Falta el token. Pégalo completo: es muy largo y empieza con EAA." });
       return;
@@ -336,9 +339,32 @@ export function ConnectSocialAccountModal({
     }
   };
 
+  // Vincular un número encontrado en Meta con un clic (el servidor lo vuelve a verificar antes de guardar).
+  const handleLinkWaLine = async (line: WhatsAppLine) => {
+    setLinkingWaId(line.phoneNumberId);
+    const result = await connectManual({
+      provider: INTEGRATION_PROVIDER.META,
+      accountType: ACCOUNT_TYPE.WHATSAPP_BUSINESS,
+      accountName: line.displayPhone,
+      externalId: line.phoneNumberId,
+      clientId: targetClientId || null,
+      accessToken: manualAccessToken.trim() || null,
+    });
+    setLinkingWaId(null);
+    if (result.success) {
+      setFeedback({ type: "success", message: result.message || "Línea de WhatsApp vinculada." });
+      setManualAccessToken("");
+      await loadChannels();
+      onSuccess();
+    } else {
+      setFeedback({ type: "error", message: result.error || "No se pudo vincular la línea." });
+    }
+  };
+
   // Filtrar canales según búsqueda y tipo
   // Dentro de una marca solo se ve lo de esa marca y lo que aún no tiene dueño (nunca lo de otras marcas).
   const brandMode = Boolean(targetClientId);
+  const hasSavedWaToken = channels.some((c) => c.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS);
   const brandAssets = useMemo(
     () =>
       channels.filter(
@@ -1144,94 +1170,139 @@ export function ConnectSocialAccountModal({
                 </div>
               </details>
 
-              {/* Formulario Simplificado de Conexión */}
+              {/* Vinculación guiada: pega el token, el CRM busca tus números en Meta y se vinculan con un clic. */}
               <div className="p-4 rounded-2xl bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#2A2E37] space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
-                  <h4 className="text-xs font-bold text-[#121417] dark:text-white">
-                    Datos de la Línea
-                  </h4>
+                  <h4 className="text-xs font-bold text-[#121417] dark:text-white">Vincular un número</h4>
                   {!lockedClientId && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-[#64748B] dark:text-slate-400 font-medium">
-                      Asignar a:
-                    </span>
-                    <select
-                      value={targetClientId || ""}
-                      onChange={(e) => setTargetClientId(e.target.value)}
-                      className="text-xs border border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-semibold rounded-xl px-2.5 py-1 focus:outline-none cursor-pointer"
-                    >
-                      <option value="">Portafolio General (Agencia)</option>
-                      {clients.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-[#64748B] dark:text-slate-400 font-medium">Asignar a:</span>
+                      <select
+                        value={targetClientId || ""}
+                        onChange={(e) => setTargetClientId(e.target.value)}
+                        className="text-xs border border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-semibold rounded-xl px-2.5 py-1 focus:outline-none cursor-pointer"
+                      >
+                        <option value="">Portafolio General (Agencia)</option>
+                        {clients.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   )}
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-[#64748B] dark:text-slate-300 mb-1">
-                    Phone Number ID (Meta → WhatsApp → Configuración de la API):
+                    {hasSavedWaToken ? "Token (déjalo vacío para usar el ya guardado)" : "Token permanente de Meta (empieza con EAA)"}
                   </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    name="wa-phone-number-id"
-                    autoComplete="off"
-                    placeholder="ej. 304358256099490"
-                    value={manualExternalId}
-                    onChange={(e) => setManualExternalId(e.target.value)}
-                    className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-xl px-3 py-2 text-xs text-[#121417] dark:text-white focus:outline-none focus:border-[#25D366] transition-all"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      name="wa-access-token"
+                      autoComplete="new-password"
+                      placeholder={hasSavedWaToken ? "Ya hay un token guardado" : "Pega el token completo"}
+                      value={manualAccessToken}
+                      onChange={(e) => setManualAccessToken(e.target.value)}
+                      className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-xl px-3 py-2 text-xs text-[#121417] dark:text-white focus:outline-none focus:border-[#25D366] transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => searchWaLines(manualAccessToken)}
+                      disabled={searchingWaLines || (!manualAccessToken.trim() && !hasSavedWaToken)}
+                      className="px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold shrink-0 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {searchingWaLines ? "Buscando..." : "Buscar mis números"}
+                    </button>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#64748B] dark:text-slate-300 mb-1">
-                    Token permanente (empieza con EAA){channels.some((c) => c.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS) ? ": déjalo vacío para usar el ya guardado" : ":"}
-                  </label>
-                  <input
-                    type="password"
-                    name="wa-access-token"
-                    autoComplete="new-password"
-                    placeholder={channels.some((c) => c.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS) ? "Ya hay un token guardado" : "Pega el token completo"}
-                    value={manualAccessToken}
-                    onChange={(e) => setManualAccessToken(e.target.value)}
-                    className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-xl px-3 py-2 text-xs text-[#121417] dark:text-white focus:outline-none focus:border-[#25D366] transition-all"
-                  />
-                </div>
+                {waLinesError && <p className="text-[11px] text-rose-600">{waLinesError}</p>}
+                {waLinesResult?.tokenError && (
+                  <p className="text-[11px] text-rose-600">
+                    Meta no aceptó el token: {waLinesResult.tokenError} Genera uno nuevo en Meta y pégalo arriba.
+                  </p>
+                )}
+                {waLinesResult && !waLinesResult.tokenError && waLinesResult.lines.length === 0 && (
+                  <p className="text-[11px] text-amber-700">
+                    El token es válido pero no ve ningún número. Posiblemente la cuenta de WhatsApp no está asignada al usuario del sistema que lo generó: asígnala con control total, genera el token otra vez y vuelve a buscar.
+                  </p>
+                )}
+                {waLinesResult && !waLinesResult.tokenError && waLinesResult.lines.length > 0 && !waLinesResult.tokenIsPermanent && (
+                  <p className="text-[11px] text-amber-700">Este token vence. Para que no se corte el envío, usa uno permanente (vencimiento «Nunca»).</p>
+                )}
 
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#64748B] dark:text-slate-300 mb-1">
-                    Nombre de la línea (opcional, ej. +1 682 340 0959):
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Si lo dejas vacío se usa el ID"
-                    value={manualAccountName}
-                    onChange={(e) => setManualAccountName(e.target.value)}
-                    className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-xl px-3 py-2 text-xs text-[#121417] dark:text-white focus:outline-none focus:border-[#25D366] transition-all"
-                  />
-                </div>
+                {waLinesResult && waLinesResult.lines.length > 0 && (
+                  <div className="space-y-1.5">
+                    {waLinesResult.lines.map((line) => {
+                      const linkedHere = Boolean(line.linkedClientId && line.linkedClientId === targetClientId);
+                      const linkedElsewhere = Boolean(line.linkedClientId && line.linkedClientId !== targetClientId);
+                      return (
+                        <div key={line.phoneNumberId} className="px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-900 truncate">{line.displayPhone}</p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {[line.verifiedName, line.wabaName].filter(Boolean).join(" · ") || "Línea de WhatsApp"}
+                            </p>
+                          </div>
+                          {linkedHere ? (
+                            <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-xl">Vinculada</span>
+                          ) : linkedElsewhere ? (
+                            <span className="text-[11px] text-slate-500">En {line.linkedClientName ?? "otra marca"}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleLinkWaLine(line)}
+                              disabled={linkingWaId === line.phoneNumberId}
+                              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer disabled:opacity-60"
+                            >
+                              {linkingWaId === line.phoneNumberId ? "Vinculando..." : activeClient ? `Vincular a ${activeClient.name}` : "Vincular"}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
-                <div className="pt-2 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleManualSubmit(undefined, {
-                        provider: INTEGRATION_PROVIDER.META,
-                        accountType: ACCOUNT_TYPE.WHATSAPP_BUSINESS,
-                        clientId: targetClientId || null,
-                      });
-                    }}
-                    disabled={manualSubmitting || !manualExternalId.trim() || (!manualAccessToken.trim() && !channels.some((c) => c.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS))}
-                    className="px-5 py-2.5 rounded-full bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold flex items-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
-                  >
-                    <MessageCircle className="w-4 h-4 text-white" />
-                    <span>{manualSubmitting ? "Vinculando..." : "Conectar WhatsApp"}</span>
-                  </button>
-                </div>
+                <details className="text-[11px]">
+                  <summary className="cursor-pointer font-semibold text-[#64748B] dark:text-slate-300">Prefiero pegar el ID del número a mano</summary>
+                  <div className="mt-2 space-y-2">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#64748B] dark:text-slate-300 mb-1">
+                        ID del número de teléfono (no el de la cuenta):
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        name="wa-phone-number-id"
+                        autoComplete="off"
+                        placeholder="ej. 1285421081310837"
+                        value={manualExternalId}
+                        onChange={(e) => setManualExternalId(e.target.value)}
+                        className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-xl px-3 py-2 text-xs text-[#121417] dark:text-white focus:outline-none focus:border-[#25D366] transition-all"
+                      />
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleManualSubmit(undefined, {
+                            provider: INTEGRATION_PROVIDER.META,
+                            accountType: ACCOUNT_TYPE.WHATSAPP_BUSINESS,
+                            clientId: targetClientId || null,
+                          });
+                        }}
+                        disabled={manualSubmitting || !manualExternalId.trim() || (!manualAccessToken.trim() && !hasSavedWaToken)}
+                        className="px-5 py-2.5 rounded-full bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold flex items-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <MessageCircle className="w-4 h-4 text-white" />
+                        <span>{manualSubmitting ? "Vinculando..." : "Conectar WhatsApp"}</span>
+                      </button>
+                    </div>
+                  </div>
+                </details>
               </div>
 
               {/* Líneas ya vinculadas */}

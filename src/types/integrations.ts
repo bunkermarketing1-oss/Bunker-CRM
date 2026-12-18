@@ -76,3 +76,24 @@ export interface InstagramDiagnosis {
   lastInstagramMessageAt: string | null;
   accounts: InstagramAccountDiagnosis[];
 }
+
+/** Número de WhatsApp Business que un token puede usar, tal como lo devuelve Meta. */
+export interface WhatsAppLine {
+  phoneNumberId: string;
+  displayPhone: string;
+  verifiedName: string | null;
+  qualityRating: string | null;
+  wabaId: string;
+  wabaName: string | null;
+  /** Marca a la que ya está vinculado en el CRM (null si está libre). */
+  linkedClientId: string | null;
+  linkedClientName: string | null;
+}
+
+export interface WhatsAppLinesResult {
+  lines: WhatsAppLine[];
+  /** El token venció o no es válido. */
+  tokenError: string | null;
+  /** true si el token no vence nunca (token de usuario del sistema). */
+  tokenIsPermanent: boolean;
+}
