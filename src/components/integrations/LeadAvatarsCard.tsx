@@ -36,8 +36,9 @@ export function LeadAvatarsCard({ clientId }: { clientId: string }) {
           {summary.remaining > 0 && <p>Quedan {summary.remaining} contactos sin foto: vuelve a pulsar para seguir.</p>}
           {summary.checked > 0 && summary.updated === 0 && summary.firstError && (
             <p className="text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-              Meta no entregó ninguna foto: &quot;{summary.firstError}&quot;. Posiblemente falta que Meta apruebe el permiso de
-              perfil de usuarios (Business Asset User Profile Access) o reconectar Meta en Conexiones.
+              {/Advanced Access|does not have role/i.test(summary.firstError)
+                ? "Meta solo entrega la foto de quienes tienen un rol en la app, hasta que apruebe el acceso avanzado a mensajes de Instagram (instagram_manage_messages). Cuando lo apruebe, vuelve a pulsar «Traer fotos». Los contactos de WhatsApp nunca traen foto."
+                : `Meta no entregó ninguna foto: "${summary.firstError}". Posiblemente hay que reconectar Meta en Conexiones.`}
             </p>
           )}
           {summary.checked > 0 && summary.updated === 0 && !summary.firstError && summary.withoutPhoto > 0 && (
