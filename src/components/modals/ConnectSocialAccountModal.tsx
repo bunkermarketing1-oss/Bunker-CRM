@@ -80,6 +80,7 @@ export function ConnectSocialAccountModal({
   const [refreshingCatalog, setRefreshingCatalog] = useState<boolean>(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [brandViewChoice, setBrandViewChoice] = useState<"mine" | "available" | null>(null);
   const [channelFilter, setChannelFilter] = useState<ChannelFilterType>("all");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
@@ -336,10 +337,36 @@ export function ConnectSocialAccountModal({
   };
 
   // Filtrar canales según búsqueda y tipo
+  // Dentro de una marca solo se ve lo de esa marca y lo que aún no tiene dueño (nunca lo de otras marcas).
+  const brandMode = Boolean(targetClientId);
+  const brandAssets = useMemo(
+    () =>
+      channels.filter(
+        (ch) =>
+          ch.externalId !== "meta_master_user" &&
+          ch.accountType !== ACCOUNT_TYPE.WHATSAPP_BUSINESS &&
+          ch.provider === "meta"
+      ),
+    [channels]
+  );
+  const mineCount = brandAssets.filter((ch) => ch.clientId === targetClientId).length;
+  const availableCount = brandAssets.filter((ch) => !ch.clientId).length;
+  const brandView = brandViewChoice ?? (mineCount > 0 ? "mine" : "available");
+
   const filteredChannels = useMemo(() => {
     return channels.filter((ch) => {
       // Excluir registros técnicos maestros
       if (ch.externalId === "meta_master_user") return false;
+
+      if (brandMode) {
+        if (ch.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS || ch.provider !== "meta") return false;
+        if (brandView === "mine" ? ch.clientId !== targetClientId : Boolean(ch.clientId)) return false;
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          return ch.accountName.toLowerCase().includes(q) || (ch.externalId?.toLowerCase().includes(q) ?? false);
+        }
+        return true;
+      }
 
       // Filtro de texto
       if (searchQuery.trim()) {
@@ -358,7 +385,7 @@ export function ConnectSocialAccountModal({
 
       return true;
     });
-  }, [channels, searchQuery, channelFilter]);
+  }, [channels, searchQuery, channelFilter, brandMode, brandView, targetClientId]);
 
   // Líneas de WhatsApp visibles según filtro de cliente/marca
   const waChannelsForView = useMemo(() => {
@@ -554,13 +581,15 @@ export function ConnectSocialAccountModal({
                         <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                           <span>Conectado a Meta</span>
-                          <span className="text-[10px] font-semibold text-slate-500 bg-slate-200/80 px-2 py-0.2 rounded-full">
-                            {channels.filter((c) => c.provider === "meta" && c.accountType !== ACCOUNT_TYPE.WHATSAPP_BUSINESS).length} activos
-                          </span>
+                          {!brandMode && (
+                            <span className="text-[10px] font-semibold text-slate-500 bg-slate-200/80 px-2 py-0.2 rounded-full">
+                              {channels.filter((c) => c.provider === "meta" && c.accountType !== ACCOUNT_TYPE.WHATSAPP_BUSINESS).length} activos
+                            </span>
+                          )}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate">
-                          {activeClient ? `Asignando activos para ${activeClient.name}` : "Sincronizado con Facebook Business"}
-                        </div>
+                        {!brandMode && (
+                          <div className="text-[11px] text-slate-500 truncate">Sincronizado con Facebook Business</div>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -575,6 +604,7 @@ export function ConnectSocialAccountModal({
                         <span>{refreshingCatalog ? "Sincronizando..." : "Sincronizar"}</span>
                       </button>
 
+                      {!brandMode && (
                       <a
                         href={getMetaConnectUrl(true)}
                         onClick={(e) => {
@@ -589,7 +619,9 @@ export function ConnectSocialAccountModal({
                         <Plus className="w-3.5 h-3.5" />
                         <span>Conectar otra</span>
                       </a>
+                      )}
 
+                      {!brandMode && (
                       <button
                         type="button"
                         onClick={handleDisconnectMeta}
@@ -600,13 +632,36 @@ export function ConnectSocialAccountModal({
                         <LogOut className="w-3.5 h-3.5" />
                         <span>{disconnectingMeta ? "Desconectando..." : "Desconectar"}</span>
                       </button>
+                      )}
                     </div>
                   </div>
 
                   {/* Barra de Filtros y Búsqueda */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-                      {(
+                      {brandMode &&
+                        (
+                          [
+                            { id: "mine", label: `De ${activeClient?.name ?? "esta marca"}`, count: mineCount },
+                            { id: "available", label: "Por asignar", count: availableCount },
+                          ] as const
+                        ).map((f) => (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setBrandViewChoice(f.id)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${brandView === f.id
+                              ? "bg-slate-900 text-white font-semibold shadow-xs"
+                              : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                              }`}
+                          >
+                            <span>{f.label}</span>
+                            <span className={`text-[10px] px-1.5 rounded-full ${brandView === f.id ? "bg-white/20 text-white" : "bg-slate-200/80 text-slate-600"}`}>
+                              {f.count}
+                            </span>
+                          </button>
+                        ))}
+                      {!brandMode && (
                         [
                           { id: "all", label: "Todas", count: channels.length },
                           { id: "pages", label: "Páginas", count: channels.filter((c) => c.accountType === ACCOUNT_TYPE.FACEBOOK_PAGE).length },
@@ -658,7 +713,11 @@ export function ConnectSocialAccountModal({
                       </div>
                     ) : filteredChannels.length === 0 ? (
                       <div className="py-10 text-center text-xs text-slate-400 bg-slate-50/80 rounded-2xl border border-dashed border-slate-200">
-                        No se encontraron activos con el filtro seleccionado
+                        {brandMode
+                          ? brandView === "mine"
+                            ? "Esta marca aún no tiene activos. Ve a “Por asignar” y pulsa Asignar."
+                            : "No quedan activos por asignar. Si falta alguno, pulsa Sincronizar."
+                          : "No se encontraron activos con el filtro seleccionado"}
                       </div>
                     ) : (
                       filteredChannels.map((ch) => {
@@ -686,27 +745,31 @@ export function ConnectSocialAccountModal({
                                     {ch.accountName}
                                   </h4>
 
-                                  {isFBPage && (
+                                  {!brandMode && isFBPage && (
                                     <span className="text-[10px] font-medium text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full shrink-0">
                                       Página
                                     </span>
                                   )}
-                                  {isIG && (
+                                  {!brandMode && isIG && (
                                     <span className="text-[10px] font-medium text-pink-700 bg-pink-50 border border-pink-100 px-2 py-0.5 rounded-full shrink-0">
                                       Instagram
                                     </span>
                                   )}
-                                  {isAd && (
+                                  {!brandMode && isAd && (
                                     <span className="text-[10px] font-medium text-sky-700 bg-sky-50 border border-sky-100 px-2 py-0.5 rounded-full shrink-0">
                                       Anuncios
                                     </span>
                                   )}
                                 </div>
 
-                                {ch.externalId && (
-                                  <p className="text-[10px] font-mono text-slate-400 truncate max-w-[200px]">
-                                    ID: {ch.externalId}
+                                {brandMode ? (
+                                  <p className="text-[11px] text-slate-500 truncate max-w-[260px]">
+                                    {isFBPage ? "Página de Facebook" : isIG ? "Perfil de Instagram" : isAd ? "Cuenta de anuncios" : "Activo de Meta"}
                                   </p>
+                                ) : (
+                                  ch.externalId && (
+                                    <p className="text-[10px] text-slate-400 truncate max-w-[200px]">ID: {ch.externalId}</p>
+                                  )
                                 )}
                               </div>
                             </div>
@@ -793,7 +856,8 @@ export function ConnectSocialAccountModal({
                                   )}
                                 </div>
                               )}
-                              {/* Botón para eliminar activo individual del CRM */}
+                              {/* Botón para eliminar activo individual del CRM (fuera de una marca: ahí solo se asigna) */}
+                              {!brandMode && (
                               <button
                                 type="button"
                                 onClick={() => handleDeleteChannel(ch.id, ch.accountName)}
@@ -807,6 +871,7 @@ export function ConnectSocialAccountModal({
                                   <Trash2 className="w-3.5 h-3.5" />
                                 )}
                               </button>
+                              )}
                             </div>
                           </div>
                         );
@@ -825,6 +890,16 @@ export function ConnectSocialAccountModal({
                       <Plus className="w-3 h-3" />
                       <span>Conectar otro perfil de Meta</span>
                     </a>
+                    {brandMode && (
+                      <button
+                        type="button"
+                        onClick={handleDisconnectMeta}
+                        disabled={disconnectingMeta}
+                        className="text-xs text-slate-400 hover:text-rose-600 hover:underline cursor-pointer"
+                      >
+                        {disconnectingMeta ? "Desconectando..." : "Desconectar Meta"}
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
