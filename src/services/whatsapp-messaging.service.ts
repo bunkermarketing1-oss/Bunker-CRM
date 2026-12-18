@@ -53,11 +53,13 @@ export async function resolveWhatsAppCredentials(
     }
   }
 
-  // 2. Si no hay en DB para el cliente, buscar a nivel organización
+  // 2. Si la marca no tiene número propio, solo se usa uno a nivel organización (sin marca asignada).
+  // Nunca el de otra marca: cada marca es un mundo y sus mensajes no deben salir por el número de otra.
   if (clientId) {
     const orgAccount = await prisma.connectedAccount.findFirst({
       where: {
         organizationId,
+        clientId: null,
         accountType: ACCOUNT_TYPE.WHATSAPP_BUSINESS,
         status: ACCOUNT_STATUS.ACTIVE,
         accessTokenEnc: { not: null },
