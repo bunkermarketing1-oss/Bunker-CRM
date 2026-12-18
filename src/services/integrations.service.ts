@@ -164,7 +164,21 @@ export async function connectAccount(
     clientName = client.name;
   }
 
-  const tokenEnc = input.accessToken ? encryptSecret(input.accessToken) : null;
+  let tokenEnc = input.accessToken ? encryptSecret(input.accessToken) : null;
+  // El token de WhatsApp es del usuario del sistema de la agencia y sirve para todas sus líneas:
+  // si no se pega uno, se reutiliza el ya guardado para no pedirlo cada vez.
+  if (!tokenEnc && input.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS) {
+    const saved = await prisma.connectedAccount.findFirst({
+      where: {
+        organizationId: actor.organizationId,
+        accountType: ACCOUNT_TYPE.WHATSAPP_BUSINESS,
+        accessTokenEnc: { not: null },
+      },
+      orderBy: { updatedAt: "desc" },
+      select: { accessTokenEnc: true },
+    });
+    tokenEnc = saved?.accessTokenEnc ?? null;
+  }
 
   return prisma.$transaction(async (tx) => {
     let integration = await tx.integration.findFirst({

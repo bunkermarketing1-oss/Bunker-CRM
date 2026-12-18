@@ -298,7 +298,8 @@ export function ConnectSocialAccountModal({
       });
       return;
     }
-    if (isWhatsApp && !manualAccessToken.trim()) {
+    const hasSavedWaToken = channels.some((c) => c.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS);
+    if (isWhatsApp && !manualAccessToken.trim() && !hasSavedWaToken) {
       setFeedback({ type: "error", message: "Falta el token. Pégalo completo: es muy largo y empieza con EAA." });
       return;
     }
@@ -1102,6 +1103,8 @@ export function ConnectSocialAccountModal({
                   <input
                     type="text"
                     inputMode="numeric"
+                    name="wa-phone-number-id"
+                    autoComplete="off"
                     placeholder="ej. 304358256099490"
                     value={manualExternalId}
                     onChange={(e) => setManualExternalId(e.target.value)}
@@ -1111,11 +1114,13 @@ export function ConnectSocialAccountModal({
 
                 <div>
                   <label className="block text-[11px] font-semibold text-[#64748B] dark:text-slate-300 mb-1">
-                    Token permanente (empieza con EAA):
+                    Token permanente (empieza con EAA){channels.some((c) => c.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS) ? ": déjalo vacío para usar el ya guardado" : ":"}
                   </label>
                   <input
                     type="password"
-                    placeholder="Pega el token completo"
+                    name="wa-access-token"
+                    autoComplete="new-password"
+                    placeholder={channels.some((c) => c.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS) ? "Ya hay un token guardado" : "Pega el token completo"}
                     value={manualAccessToken}
                     onChange={(e) => setManualAccessToken(e.target.value)}
                     className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-xl px-3 py-2 text-xs text-[#121417] dark:text-white focus:outline-none focus:border-[#25D366] transition-all"
@@ -1145,7 +1150,7 @@ export function ConnectSocialAccountModal({
                         clientId: targetClientId || null,
                       });
                     }}
-                    disabled={manualSubmitting || !manualExternalId.trim() || !manualAccessToken.trim()}
+                    disabled={manualSubmitting || !manualExternalId.trim() || (!manualAccessToken.trim() && !channels.some((c) => c.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS))}
                     className="px-5 py-2.5 rounded-full bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold flex items-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
                     <MessageCircle className="w-4 h-4 text-white" />
