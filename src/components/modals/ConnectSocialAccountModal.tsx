@@ -289,8 +289,17 @@ export function ConnectSocialAccountModal({
     overrides?: { provider?: AdProvider; accountType?: AccountType; clientId?: string | null }
   ) => {
     if (e) e.preventDefault();
-    if (!manualAccountName.trim() || !manualExternalId.trim()) {
-      setFeedback({ type: "error", message: "Nombre e identificador externo son obligatorios." });
+    const isWhatsApp = overrides?.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS;
+    const accountName = manualAccountName.trim() || (isWhatsApp && manualExternalId.trim() ? `WhatsApp ${manualExternalId.trim()}` : "");
+    if (!accountName || !manualExternalId.trim()) {
+      setFeedback({
+        type: "error",
+        message: isWhatsApp ? "Falta el Phone Number ID." : "Nombre e identificador externo son obligatorios.",
+      });
+      return;
+    }
+    if (isWhatsApp && !manualAccessToken.trim()) {
+      setFeedback({ type: "error", message: "Falta el token. Pégalo completo: es muy largo y empieza con EAA." });
       return;
     }
     const targetProvider = overrides?.provider ?? manualProvider;
@@ -305,7 +314,7 @@ export function ConnectSocialAccountModal({
     const result = await connectManual({
       provider: targetProvider,
       accountType: targetAccountType,
-      accountName: manualAccountName.trim(),
+      accountName,
       externalId: manualExternalId.trim(),
       clientId: targetClient,
       accessToken: manualAccessToken.trim() || null,
@@ -1027,26 +1036,22 @@ export function ConnectSocialAccountModal({
                 </div>
               </div>
 
-              {/* Datos de Webhook para Meta (Copiado rápido) */}
-              <div className="p-3 rounded-2xl bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 min-w-0 text-[11px]">
-                  <span className="font-bold text-[#121417] dark:text-white shrink-0">Webhook Meta:</span>
-                  <code className="px-2 py-0.5 rounded bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#2A2E37] font-mono text-[10px] truncate max-w-[260px]">
-                    {typeof window !== "undefined" ? `${window.location.origin}/api/integrations/meta/webhook` : "/api/integrations/meta/webhook"}
-                  </code>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+              {/* El webhook se configura una sola vez en Meta, no por marca: va escondido. */}
+              <details className="px-3 py-2 rounded-2xl bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] text-[11px]">
+                <summary className="cursor-pointer font-semibold text-[#64748B] dark:text-slate-300">
+                  Webhook de Meta (se configura una sola vez)
+                </summary>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
-                      const url = `${typeof window !== "undefined" ? window.location.origin : ""}/api/integrations/meta/webhook`;
-                      navigator.clipboard.writeText(url);
+                      navigator.clipboard.writeText(`${window.location.origin}/api/integrations/meta/webhook`);
                       setCopiedWaWebhook(true);
                       setTimeout(() => setCopiedWaWebhook(false), 2000);
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#121417] hover:bg-[#F3F4F7] text-[11px] font-semibold text-[#121417] dark:text-white border border-[#E2E5EB] dark:border-[#2A2E37] transition-all cursor-pointer shadow-2xs"
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#121417] hover:bg-[#F3F4F7] font-semibold text-[#121417] dark:text-white border border-[#E2E5EB] dark:border-[#2A2E37] cursor-pointer"
                   >
-                    {copiedWaWebhook ? "✓ URL Copiada" : "Copiar URL"}
+                    {copiedWaWebhook ? "✓ URL copiada" : "Copiar URL del webhook"}
                   </button>
                   <button
                     type="button"
@@ -1055,12 +1060,13 @@ export function ConnectSocialAccountModal({
                       setCopiedWaToken(true);
                       setTimeout(() => setCopiedWaToken(false), 2000);
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#121417] hover:bg-[#F3F4F7] text-[11px] font-semibold text-[#121417] dark:text-white border border-[#E2E5EB] dark:border-[#2A2E37] transition-all cursor-pointer shadow-2xs"
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#121417] hover:bg-[#F3F4F7] font-semibold text-[#121417] dark:text-white border border-[#E2E5EB] dark:border-[#2A2E37] cursor-pointer"
                   >
-                    {copiedWaToken ? "✓ Token Copiado" : "Copiar Token"}
+                    {copiedWaToken ? "✓ Copiado" : "Copiar token de verificación"}
                   </button>
+                  <span className="text-[#8C929D]">Van en Meta → WhatsApp → Configuración. No son el token de acceso.</span>
                 </div>
-              </div>
+              </details>
 
               {/* Formulario Simplificado de Conexión */}
               <div className="p-4 rounded-2xl bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#2A2E37] space-y-3">
@@ -1089,43 +1095,42 @@ export function ConnectSocialAccountModal({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-[#64748B] dark:text-slate-300 mb-1">
-                      Nombre de la línea:
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="ej. WhatsApp Ventas (+1 214...)"
-                      value={manualAccountName}
-                      onChange={(e) => setManualAccountName(e.target.value)}
-                      className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-xl px-3 py-2 text-xs text-[#121417] dark:text-white focus:outline-none focus:border-[#25D366] transition-all"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-[#64748B] dark:text-slate-300 mb-1">
-                      Phone Number ID de Meta:
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="ej. 104829104829104"
-                      value={manualExternalId}
-                      onChange={(e) => setManualExternalId(e.target.value)}
-                      className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-xl px-3 py-2 text-xs text-[#121417] dark:text-white focus:outline-none focus:border-[#25D366] transition-all"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#64748B] dark:text-slate-300 mb-1">
+                    Phone Number ID (Meta → WhatsApp → Configuración de la API):
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="ej. 304358256099490"
+                    value={manualExternalId}
+                    onChange={(e) => setManualExternalId(e.target.value)}
+                    className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-xl px-3 py-2 text-xs text-[#121417] dark:text-white focus:outline-none focus:border-[#25D366] transition-all"
+                  />
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-[#64748B] dark:text-slate-300 mb-1">
-                    Token de Acceso (Temporal o Permanente):
+                    Token permanente (empieza con EAA):
                   </label>
                   <input
                     type="password"
-                    placeholder="Pega el token de Meta (empieza con EAAG...)"
+                    placeholder="Pega el token completo"
                     value={manualAccessToken}
                     onChange={(e) => setManualAccessToken(e.target.value)}
+                    className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-xl px-3 py-2 text-xs text-[#121417] dark:text-white focus:outline-none focus:border-[#25D366] transition-all"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#64748B] dark:text-slate-300 mb-1">
+                    Nombre de la línea (opcional, ej. +1 682 340 0959):
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Si lo dejas vacío se usa el ID"
+                    value={manualAccountName}
+                    onChange={(e) => setManualAccountName(e.target.value)}
                     className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-xl px-3 py-2 text-xs text-[#121417] dark:text-white focus:outline-none focus:border-[#25D366] transition-all"
                   />
                 </div>
@@ -1140,7 +1145,7 @@ export function ConnectSocialAccountModal({
                         clientId: targetClientId || null,
                       });
                     }}
-                    disabled={manualSubmitting || !manualAccountName.trim() || !manualExternalId.trim()}
+                    disabled={manualSubmitting || !manualExternalId.trim() || !manualAccessToken.trim()}
                     className="px-5 py-2.5 rounded-full bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold flex items-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
                     <MessageCircle className="w-4 h-4 text-white" />
@@ -1195,7 +1200,7 @@ export function ConnectSocialAccountModal({
                                 </span>
                               )}
                             </div>
-                            <p className="text-[10px] text-slate-500 font-mono">ID: {ch.externalId || "—"}</p>
+                            <p className="text-[10px] text-slate-500">ID: {ch.externalId || "—"}</p>
                           </div>
                         </div>
 
