@@ -19,6 +19,21 @@ import type {
 } from "@/types/inbox";
 import type { Prisma } from "@prisma/client";
 
+/** Traduce el rechazo de Meta a una causa probable y qué hacer (regla: decir con franqueza qué pasa y cómo arreglarlo). */
+function explainWhatsAppSendError(raw?: string): string {
+  const text = raw || "";
+  if (/does not exist|missing permissions|does not support this operation/i.test(text)) {
+    return "No se envió: WhatsApp rechazó el envío. Posiblemente el Phone Number ID guardado no es el del número (es el de la cuenta) o el token no tiene esa cuenta asignada. Revísalo en Configuración → Conexiones → Vincular canal → WhatsApp Cloud.";
+  }
+  if (/expirado|expired|190/i.test(text)) {
+    return "No se envió: el token de WhatsApp venció. Genera uno permanente en Meta y pégalo en Configuración → Conexiones → Vincular canal → WhatsApp Cloud.";
+  }
+  if (/131047|24 hours|24 horas|re-engagement/i.test(text)) {
+    return "No se envió: pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp solo permite responder con una plantilla aprobada.";
+  }
+  return `No se envió por WhatsApp. ${text}`.trim();
+}
+
 interface GetInboxOptions {
   channel?: string;
   search?: string;
@@ -736,6 +751,9 @@ export async function replyToConversation({
       mediaUrl: attachmentUrl || undefined,
     });
     savedMessage = waResult.message;
+    if (!waResult.success) {
+      throw new Error(explainWhatsAppSendError(waResult.error));
+    }
   } else {
     // Otros canales o registro local
     const finalBody = body && attachmentUrl
