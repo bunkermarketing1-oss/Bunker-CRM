@@ -104,7 +104,7 @@ export function WhatsAppLinesPanel(props: WhatsAppLinesPanelProps) {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-slate-900 truncate">{status?.displayPhone || line.accountName}</p>
                     <p className="text-[11px] text-slate-500 truncate">
-                      {[status?.verifiedName, line.client?.name].filter(Boolean).join(" · ") || "Línea de WhatsApp Business"}
+                      {Array.from(new Set([status?.verifiedName, line.client?.name].filter(Boolean))).join(" · ") || "Línea de WhatsApp Business"}
                     </p>
                   </div>
 
