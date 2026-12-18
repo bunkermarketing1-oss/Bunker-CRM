@@ -91,6 +91,7 @@ export async function discoverWhatsAppNumbers(token: string): Promise<WhatsAppDi
   const appSecret = process.env.META_APP_SECRET;
   let wabaIds: string[] = [];
   let permanent = false;
+  let tokenChecked = false;
 
   if (appId && appSecret) {
     const debug = await graphGet<{
@@ -101,6 +102,7 @@ export async function discoverWhatsAppNumbers(token: string): Promise<WhatsAppDi
       if (info.is_valid === false) {
         return { valid: false, error: info.error?.message || "El token no es válido o ya venció.", permanent: false, wabas: [] };
       }
+      tokenChecked = true;
       permanent = info.expires_at === 0;
       wabaIds = Array.from(
         new Set(
@@ -110,6 +112,11 @@ export async function discoverWhatsAppNumbers(token: string): Promise<WhatsAppDi
         )
       );
     }
+  }
+
+  // Token válido pero sin ninguna cuenta de WhatsApp asignada: no hay nada que buscar.
+  if (wabaIds.length === 0 && tokenChecked) {
+    return { valid: true, error: null, permanent, wabas: [] };
   }
 
   if (wabaIds.length === 0) {
