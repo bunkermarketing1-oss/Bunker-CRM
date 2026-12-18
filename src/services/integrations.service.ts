@@ -14,7 +14,7 @@ import {
   INTEGRATION_STATUS,
 } from "@/lib/constants/integrations";
 import type { ConnectAccountInput } from "@/lib/validations/integrations";
-import type { ConnectedAccountSummary, TwilioEnvStatus, WhatsAppLinesResult } from "@/types/integrations";
+import type { ConnectedAccountSummary, TwilioEnvStatus, WhatsAppLineStatus, WhatsAppLinesResult } from "@/types/integrations";
 
 /** Error de negocio con el status HTTP que la ruta debe responder. */
 export class ConnectedAccountError extends Error {
@@ -607,4 +607,44 @@ export async function refreshMetaCatalog(actor: Actor): Promise<RefreshMetaCatal
     newPagesCount,
     message: `Catálogo de Meta actualizado: ${adAccounts.length} cuenta(s) publicitaria(s) y ${pages.length} página(s) sincronizadas (${newAccountsCount + newPagesCount} nuevas añadidas).`,
   };
+}
+
+/** Consulta a Meta si una línea de WhatsApp ya vinculada puede enviar y recibir, con su nombre y calidad reales. */
+export async function checkWhatsAppLine(organizationId: string, accountId: string): Promise<WhatsAppLineStatus> {
+  const account = await prisma.connectedAccount.findFirst({
+    where: { id: accountId, organizationId, accountType: ACCOUNT_TYPE.WHATSAPP_BUSINESS },
+    select: { externalId: true, accessTokenEnc: true },
+  });
+  if (!account || !account.externalId) {
+    throw new ConnectedAccountError("Línea de WhatsApp no encontrada.", 404);
+  }
+  const fail = (error: string): WhatsAppLineStatus => ({ ok: false, displayPhone: null, verifiedName: null, qualityRating: null, error });
+
+  if (!account.accessTokenEnc) {
+    return fail("Esta línea no tiene token guardado. Vuelve a vincularla con un token permanente.");
+  }
+  let token: string;
+  try {
+    token = decryptSecret(account.accessTokenEnc);
+  } catch {
+    return fail("No se pudo leer el token guardado. Vuelve a vincular la línea con un token permanente.");
+  }
+
+  const inspected = await inspectWhatsAppId(account.externalId, token);
+  if (inspected.kind === "phone") {
+    return {
+      ok: true,
+      displayPhone: inspected.phone.displayPhone,
+      verifiedName: inspected.phone.verifiedName,
+      qualityRating: inspected.phone.qualityRating,
+      error: null,
+    };
+  }
+  if (inspected.kind === "waba") {
+    return fail("El ID guardado es el de la cuenta de WhatsApp, no el del número. Desvincula esta línea y vuélvela a vincular con el ID del número.");
+  }
+  if (/expired|expirado|session has expired|190/i.test(inspected.error)) {
+    return fail("El token venció. Genera uno permanente en Meta y vuelve a vincular la línea.");
+  }
+  return fail(`Meta no deja usar esta línea con su token (${inspected.error}). Posiblemente la cuenta de WhatsApp no está asignada al usuario del sistema que generó el token.`);
 }

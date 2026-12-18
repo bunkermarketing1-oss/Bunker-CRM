@@ -97,3 +97,13 @@ export interface WhatsAppLinesResult {
   /** true si el token no vence nunca (token de usuario del sistema). */
   tokenIsPermanent: boolean;
 }
+
+/** Estado real de una línea de WhatsApp ya vinculada, consultado a Meta (POST /api/integrations/whatsapp/check). */
+export interface WhatsAppLineStatus {
+  ok: boolean;
+  displayPhone: string | null;
+  verifiedName: string | null;
+  qualityRating: string | null;
+  /** Si no está bien: qué pasa y cómo arreglarlo. */
+  error: string | null;
+}
