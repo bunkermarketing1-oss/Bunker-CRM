@@ -114,16 +114,12 @@ export async function discoverWhatsAppNumbers(token: string): Promise<WhatsAppDi
     }
   }
 
-  // Token válido pero sin ninguna cuenta de WhatsApp asignada: no hay nada que buscar.
-  if (wabaIds.length === 0 && tokenChecked) {
-    return { valid: true, error: null, permanent, wabas: [] };
-  }
-
   if (wabaIds.length === 0) {
     // Respaldo: cuentas de WhatsApp de los portafolios que el token puede ver.
     const businesses = await graphGet<{ data?: Array<{ id: string }> }>("me/businesses?fields=id", token);
     if (!businesses.ok) {
-      return { valid: false, error: errorOf(businesses), permanent, wabas: [] };
+      // Token válido (puede enviar) pero Meta no le deja listar portafolios sin el permiso business_management.
+      return { valid: tokenChecked, error: tokenChecked ? null : errorOf(businesses), permanent, wabas: [] };
     }
     for (const biz of businesses.data.data ?? []) {
       const owned = await graphGet<{ data?: Array<{ id: string }> }>(`${biz.id}/owned_whatsapp_business_accounts?fields=id`, token);

@@ -1226,7 +1226,7 @@ export function ConnectSocialAccountModal({
                 )}
                 {waLinesResult && !waLinesResult.tokenError && waLinesResult.lines.length === 0 && (
                   <p className="text-[11px] text-amber-700">
-                    El token es válido pero no ve ningún número. Posiblemente la cuenta de WhatsApp no está asignada al usuario del sistema que lo generó: asígnala con control total, genera el token otra vez y vuelve a buscar.
+                    Meta no entregó la lista de números con este token (es normal con tokens de usuario del sistema). El token puede seguir funcionando: usa «Prefiero pegar el ID del número a mano» y la vinculación lo verifica contra Meta antes de guardar.
                   </p>
                 )}
                 {waLinesResult && !waLinesResult.tokenError && waLinesResult.lines.length > 0 && !waLinesResult.tokenIsPermanent && (
