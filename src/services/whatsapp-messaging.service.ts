@@ -350,6 +350,16 @@ export async function processWhatsAppWebhook(payload: Record<string, unknown>): 
           }
           textBody = `[Documento de WhatsApp: ${filename}]`;
           if (mediaUrlFound) textBody = `${textBody}\n${mediaUrlFound}`;
+        } else if (msgType === "video" || msgType === "sticker") {
+          const media = (msgType === "video" ? msg.video : msg.sticker) as Record<string, string> | undefined;
+          const mediaId = media?.id;
+          const caption = (media?.caption || "").trim();
+          if (mediaId && waAccessToken) {
+            mediaUrlFound = await resolveInboundMediaUrl(mediaId, waAccessToken, organizationId);
+          }
+          const label = msgType === "video" ? "Video" : "Sticker";
+          textBody = caption ? `[${label} de WhatsApp: ${caption}]` : `[${label} enviado por WhatsApp]`;
+          if (mediaUrlFound) textBody = `${textBody}\n${mediaUrlFound}`;
         } else if (msgType === "location") {
           const loc = msg.location as Record<string, unknown> | undefined;
           const locName = (loc?.name as string) || "";

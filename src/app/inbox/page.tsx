@@ -206,6 +206,12 @@ function isImageUrl(url: string): boolean {
   return false;
 }
 
+function isVideoUrl(url: string): boolean {
+  if (!url) return false;
+  const clean = url.split("?")[0].toLowerCase();
+  return /\.(mp4|webm|mov|3gp|m4v)$/i.test(clean);
+}
+
 function isAudioUrl(url: string): boolean {
   if (!url) return false;
   const clean = url.split("?")[0].toLowerCase();
@@ -280,6 +286,14 @@ function renderMessageContent(body: string, isOutbound: boolean) {
                   <ExternalLink className="w-3 h-3" />
                   <span>Ampliar</span>
                 </button>
+              </div>
+            );
+          }
+
+          if (isVideoUrl(part)) {
+            return (
+              <div key={idx} className="my-1.5">
+                <video controls src={part} preload="metadata" className="rounded-lg max-h-72 w-auto max-w-full border border-black/10 bg-black" />
               </div>
             );
           }
