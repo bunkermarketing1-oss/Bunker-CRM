@@ -1582,6 +1582,11 @@ function UnifiedInboxPageContent() {
                         >
                           {renderMessageContent(m.body, isOutbound)}
                         </div>
+                        {isOutbound && m.status === "failed" && (
+                          <div className="text-[10px] text-red-600 dark:text-red-400 mt-1 px-1 font-semibold">
+                            No se envió
+                          </div>
+                        )}
                       </div>
                     );
                   })

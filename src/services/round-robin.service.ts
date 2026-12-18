@@ -63,7 +63,8 @@ async function resolveActiveCandidateAdvisors(
     const orgMembers = await prisma.organizationMember.findMany({
       where: {
         organizationId,
-        user: { isActive: true },
+        // Sin marca, solo reparte entre el equipo interno (no cuentas de un cliente)
+        user: { isActive: true, clientId: null },
       },
       include: {
         user: { select: { id: true, name: true, email: true } },

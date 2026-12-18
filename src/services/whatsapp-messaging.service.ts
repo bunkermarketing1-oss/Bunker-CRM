@@ -436,6 +436,11 @@ export async function processWhatsAppWebhook(payload: Record<string, unknown>): 
             updateData.avatarUrl = newAvatar;
             lead.avatarUrl = newAvatar;
           }
+          // Un contacto sin marca adopta la marca de la línea por la que escribe
+          if (!lead.clientId && clientId) {
+            (updateData as { clientId?: string }).clientId = clientId;
+            lead.clientId = clientId;
+          }
           if (Object.keys(updateData).length > 0) {
             await prisma.lead.update({
               where: { id: lead.id },
