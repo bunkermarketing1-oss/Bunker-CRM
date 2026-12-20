@@ -94,7 +94,7 @@ export function TaskAutomationCard({ automation, busy, onToggle, onEdit, onDelet
       </div>
 
       <div className="pt-3 border-t border-[#F0EFEA] flex items-center justify-between gap-2 text-xs text-[#82807C]">
-        <span className="font-mono">
+        <span className="tabular-nums">
           {automation.executionCount} ejecuciones
           {automation.lastRunAt && ` · última ${new Date(automation.lastRunAt).toLocaleString()}`}
         </span>

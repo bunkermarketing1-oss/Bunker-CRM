@@ -150,7 +150,7 @@ export default function CommandPalette({ isOpen, onClose, sections, language, on
             placeholder={language === "es" ? "Buscar leads, empresas, contactos o páginas…" : "Search leads, companies, contacts or pages…"}
             className="flex-1 bg-transparent py-4 text-sm text-[#101828] placeholder-[#98A2B3] focus:outline-none"
           />
-          <kbd className="text-[10px] font-mono text-[#667085] bg-[#F8F9FA] px-1.5 py-0.5 rounded border border-[#EAECF0]">ESC</kbd>
+          <kbd className="text-[10px] tabular-nums text-[#667085] bg-[#F8F9FA] px-1.5 py-0.5 rounded border border-[#EAECF0]">ESC</kbd>
         </div>
 
         <div ref={listRef} className="max-h-[50vh] overflow-y-auto p-2">
@@ -202,9 +202,9 @@ export default function CommandPalette({ isOpen, onClose, sections, language, on
         </div>
 
         <div className="hidden sm:flex items-center gap-4 px-5 py-2.5 border-t border-[#EAECF0] bg-[#F8F9FA] text-[10px] text-[#667085]">
-          <span><kbd className="font-mono">↑↓</kbd> {language === "es" ? "navegar" : "navigate"}</span>
-          <span><kbd className="font-mono">↵</kbd> {language === "es" ? "abrir" : "open"}</span>
-          <span><kbd className="font-mono">esc</kbd> {language === "es" ? "cerrar" : "close"}</span>
+          <span><kbd className="tabular-nums">↑↓</kbd> {language === "es" ? "navegar" : "navigate"}</span>
+          <span><kbd className="tabular-nums">↵</kbd> {language === "es" ? "abrir" : "open"}</span>
+          <span><kbd className="tabular-nums">esc</kbd> {language === "es" ? "cerrar" : "close"}</span>
         </div>
       </div>
     </div>

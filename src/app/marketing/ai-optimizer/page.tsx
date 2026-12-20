@@ -47,7 +47,7 @@ export default function MetaAiOptimizerPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-8 text-center text-xs text-[#8C929D] font-mono animate-pulse">
+        <div className="p-8 text-center text-xs text-[#8C929D] tabular-nums animate-pulse">
           Cargando auditor algorítmico de IA...
         </div>
       }
@@ -243,19 +243,19 @@ function MetaAiOptimizerContent() {
               {/* Métricas Principales en Cápsula */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 bg-[#F8F9FB] dark:bg-[#161A20] rounded-[20px] border border-[#E2E5EB]/80 dark:border-[#262C36] text-xs">
                 <div>
-                  <span className="text-[10px] text-[#8C929D] block font-mono">Presupuesto</span>
+                  <span className="text-[10px] text-[#8C929D] block tabular-nums">Presupuesto</span>
                   <span className="font-extrabold text-[#121417] dark:text-white">${camp.budgetDaily}/día</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-[#8C929D] block font-mono">Invertido</span>
+                  <span className="text-[10px] text-[#8C929D] block tabular-nums">Invertido</span>
                   <span className="font-extrabold text-[#121417] dark:text-white">${camp.spentTotal.toLocaleString()}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-[#8C929D] block font-mono">Leads</span>
+                  <span className="text-[10px] text-[#8C929D] block tabular-nums">Leads</span>
                   <span className="font-extrabold text-[#121417] dark:text-white">{camp.leadsGenerated}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-[#8C929D] block font-mono">Costo / Lead (CPL)</span>
+                  <span className="text-[10px] text-[#8C929D] block tabular-nums">Costo / Lead (CPL)</span>
                   <span
                     className={`font-extrabold ${
                       camp.costPerLead > camp.targetCpl ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
@@ -266,7 +266,7 @@ function MetaAiOptimizerContent() {
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-[#8C929D] block font-mono">Frecuencia</span>
+                  <span className="text-[10px] text-[#8C929D] block tabular-nums">Frecuencia</span>
                   <span className="font-extrabold text-[#121417] dark:text-white">{camp.frequency}x</span>
                 </div>
               </div>
@@ -289,7 +289,7 @@ function MetaAiOptimizerContent() {
                     <span className="font-bold text-amber-600 dark:text-amber-400">Recomendación: </span>
                     <span>{camp.algorithmInsight.recommendation}</span>
                     {camp.algorithmInsight.estimatedSaving && (
-                      <span className="ml-2 font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="ml-2 tabular-nums text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                         {camp.algorithmInsight.estimatedSaving}
                       </span>
                     )}

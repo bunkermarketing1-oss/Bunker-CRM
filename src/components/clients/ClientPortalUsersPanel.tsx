@@ -357,7 +357,7 @@ export function ClientPortalUsersPanel({
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#181B22] border border-[#E2E5EB] dark:border-[#242A35] space-y-2.5 text-xs font-mono">
+                  <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#181B22] border border-[#E2E5EB] dark:border-[#242A35] space-y-2.5 text-xs tabular-nums">
                     <div className="flex justify-between items-center text-[#8C929D] border-b border-[#E2E5EB] dark:border-[#242A35] pb-2 text-[11px] font-sans">
                       <span>Credenciales de Acceso</span>
                       <span className="font-bold text-[#121417] dark:text-white">
@@ -501,7 +501,7 @@ export function ClientPortalUsersPanel({
                         value={createPassword}
                         onChange={(e) => setCreatePassword(e.target.value)}
                         placeholder="Mínimo 6 caracteres"
-                        className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#242A35] rounded-full pl-4 pr-11 py-2.5 text-xs font-mono text-[#121417] dark:text-white focus:outline-hidden focus:border-amber-400"
+                        className="w-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#242A35] rounded-full pl-4 pr-11 py-2.5 text-xs tabular-nums text-[#121417] dark:text-white focus:outline-hidden focus:border-amber-400"
                       />
                       <button
                         type="button"
@@ -577,7 +577,7 @@ export function ClientPortalUsersPanel({
               Este enlace permite al usuario acceder o restablecer su contraseña directamente en Supabase sin necesidad de recordar la anterior:
             </p>
 
-            <div className="p-3.5 rounded-2xl bg-[#F8F9FA] dark:bg-[#181B22] border border-[#E2E5EB] dark:border-[#242A35] text-[11px] font-mono break-all text-[#121417] dark:text-white">
+            <div className="p-3.5 rounded-2xl bg-[#F8F9FA] dark:bg-[#181B22] border border-[#E2E5EB] dark:border-[#242A35] text-[11px] tabular-nums break-all text-[#121417] dark:text-white">
               {resetModalData.recoveryUrl}
             </div>
 

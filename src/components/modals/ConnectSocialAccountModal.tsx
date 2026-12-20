@@ -958,7 +958,7 @@ export function ConnectSocialAccountModal({
               <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0 text-[11px]">
                   <span className="font-bold text-slate-800 shrink-0">Webhook TikTok:</span>
-                  <code className="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] truncate max-w-[260px]">
+                  <code className="px-2 py-0.5 rounded bg-white border border-slate-200 tabular-nums text-[10px] truncate max-w-[260px]">
                     {typeof window !== "undefined" ? `${window.location.origin}/api/integrations/tiktok/webhook` : "/api/integrations/tiktok/webhook"}
                   </code>
                 </div>

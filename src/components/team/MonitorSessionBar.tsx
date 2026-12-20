@@ -40,7 +40,7 @@ export function MonitorSessionBar({ phase, error, active, onHangup, onToggleMute
         <span className="truncate">
           {/* Susurrar: solo el asesor oye al supervisor; el lead no. */}
           {isWhisper ? "Susurrando al asesor" : "Escuchando"} · <strong>{active.label}</strong>
-          {elapsed ? <span className="font-mono ml-2">{elapsed}</span> : " · conectando…"}
+          {elapsed ? <span className="tabular-nums ml-2">{elapsed}</span> : " · conectando…"}
         </span>
       </div>
       <div className="flex gap-2 flex-shrink-0">

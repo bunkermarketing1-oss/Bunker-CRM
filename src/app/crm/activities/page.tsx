@@ -34,7 +34,7 @@ export default function ActivitiesPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-8 text-center text-xs text-[#8C929D] font-mono animate-pulse">
+        <div className="p-8 text-center text-xs text-[#8C929D] tabular-nums animate-pulse">
           Cargando bitácora de actividades comerciales...
         </div>
       }
@@ -331,14 +331,14 @@ function ActivitiesContent() {
               Historial Cronológico de Interacciones
             </span>
           </div>
-          <span className="text-xs text-[#8C929D] font-mono">
+          <span className="text-xs text-[#8C929D] tabular-nums">
             {activities.length} {activities.length === 1 ? "registro" : "registros"}
           </span>
         </div>
 
         <div className="divide-y divide-[#F0F2F6] dark:divide-[#1F242D] p-3">
           {loading ? (
-            <div className="py-16 text-center text-[#8C929D] text-xs font-mono animate-pulse">
+            <div className="py-16 text-center text-[#8C929D] text-xs tabular-nums animate-pulse">
               Consultando registros en la base de datos...
             </div>
           ) : activities.length === 0 ? (
@@ -360,7 +360,7 @@ function ActivitiesContent() {
                     <h3 className="font-bold text-[#121417] dark:text-white text-xs leading-snug">
                       {act.title}
                     </h3>
-                    <span className="text-[11px] text-[#8C929D] flex items-center gap-1 font-mono shrink-0">
+                    <span className="text-[11px] text-[#8C929D] flex items-center gap-1 tabular-nums shrink-0">
                       <Clock className="w-3.5 h-3.5 text-amber-500/80" />
                       {new Date(act.performedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
                     </span>
@@ -390,7 +390,7 @@ function ActivitiesContent() {
                     )}
                     {getOutcomeBadge(act.outcome)}
                     {act.user?.name && (
-                      <span className="text-[#8C929D] ml-auto font-mono text-[10px]">
+                      <span className="text-[#8C929D] ml-auto tabular-nums text-[10px]">
                         Por: {act.user.name}
                       </span>
                     )}

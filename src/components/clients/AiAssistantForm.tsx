@@ -20,7 +20,7 @@ const inputClass =
   "w-full bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]";
 
 function Counter({ length, max }: { length: number; max: number }) {
-  return <span className={`font-mono text-[10px] ${length > max ? "text-red-700" : "text-[#82807C]"}`}>{length}/{max}</span>;
+  return <span className={`tabular-nums text-[10px] ${length > max ? "text-red-700" : "text-[#82807C]"}`}>{length}/{max}</span>;
 }
 
 function Field({ label, length, max, hint, children }: { label: string; length?: number; max?: number; hint?: string; children: React.ReactNode }) {

@@ -365,7 +365,7 @@ export function AppointmentsCalendarView({ blocks }: AppointmentsCalendarViewPro
                           <span>{apt.customerName || apt.leadName || "Cliente"}</span>
                         </span>
                         {apt.customerPhone && (
-                          <span className="font-mono flex items-center gap-1">
+                          <span className="tabular-nums flex items-center gap-1">
                             <Phone className="w-3 h-3 text-amber-500" />
                             <span>{apt.customerPhone}</span>
                           </span>

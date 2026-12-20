@@ -1184,7 +1184,7 @@ export default function ClientsPage() {
                       {/* ID Externo del BM */}
                       <div className="mt-3 px-3 py-1.5 rounded-xl bg-[#F8F9FA] border border-[#EAECF0] flex items-center justify-between text-[11px]">
                         <span className="text-[#9C9890]">ID del Business Manager:</span>
-                        <code className="font-mono font-semibold text-[#101828] text-[11px]">
+                        <code className="tabular-nums font-semibold text-[#101828] text-[11px]">
                           {acc.externalId || "—"}
                         </code>
                       </div>

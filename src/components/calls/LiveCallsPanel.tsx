@@ -27,7 +27,7 @@ export function LiveCallsPanel({ calls, canJoin, onMonitor }: LiveCallsPanelProp
           <span>Supervisión en Vivo</span>
         </h2>
         <span
-          className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full border font-bold ${
+          className={`text-[10px] tabular-nums px-2.5 py-0.5 rounded-full border font-bold ${
             calls.length > 0
               ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/50 animate-pulse"
               : "bg-[#F8F9FA] dark:bg-[#1A1D24] text-[#8C929D] border-[#E2E5EB] dark:border-[#242A35]"

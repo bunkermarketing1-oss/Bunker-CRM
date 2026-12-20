@@ -1389,7 +1389,7 @@ function UnifiedInboxPageContent() {
                             const sla = formatSlaTimer(conv.lastInboundTime, now);
                             return (
                               <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-semibold border shrink-0 ${sla.badgeCls}`}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] tabular-nums font-semibold border shrink-0 ${sla.badgeCls}`}
                                 title={`Tiempo de espera del cliente: ${sla.timeStr} (${sla.label})`}
                               >
                                 <span className={`w-1.5 h-1.5 rounded-full ${sla.dotCls}`} />
@@ -1448,7 +1448,7 @@ function UnifiedInboxPageContent() {
                           const sla = formatSlaTimer(activeConversation.lastInboundTime, now);
                           return (
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${sla.badgeCls}`}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] tabular-nums font-bold border ${sla.badgeCls}`}
                               title={`Tiempo de espera del cliente: ${sla.timeStr} (${sla.label})`}
                             >
                               <span className={`w-1.5 h-1.5 rounded-full ${sla.dotCls}`} />
@@ -1549,7 +1549,7 @@ function UnifiedInboxPageContent() {
                     <span className="font-semibold shrink-0">Comentario:</span>
                     <span className="truncate italic">&ldquo;{activeConversation.postContext.postTitle}&rdquo;</span>
                   </div>
-                  <span className="text-[10px] bg-white dark:bg-[#121417] px-2 py-0.5 rounded-full border border-amber-300 dark:border-amber-700 font-mono shrink-0 ml-2">
+                  <span className="text-[10px] bg-white dark:bg-[#121417] px-2 py-0.5 rounded-full border border-amber-300 dark:border-amber-700 tabular-nums shrink-0 ml-2">
                     ID: {activeConversation.postContext.postId}
                   </span>
                 </div>

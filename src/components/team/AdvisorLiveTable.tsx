@@ -44,12 +44,12 @@ function StatusCell({ advisor }: { advisor: AdvisorLiveRow }) {
       {isOnCall && call && (
         <p className="text-[11px] text-[#121417] dark:text-white truncate max-w-[180px] font-medium">
           {call.leadName ?? call.counterpart}
-          <span className="font-mono text-[#8C929D] ml-1.5">{call.answered ? formatClock(call.durationSec) : "timbrando"}</span>
+          <span className="tabular-nums text-[#8C929D] ml-1.5">{call.answered ? formatClock(call.durationSec) : "timbrando"}</span>
         </p>
       )}
 
       {advisor.isCheckedIn && advisor.checkedInAt && (
-        <p className="text-[10px] text-[#8C929D] font-mono font-medium">
+        <p className="text-[10px] text-[#8C929D] tabular-nums font-medium">
           Entrada: {new Date(advisor.checkedInAt).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", hour12: true })}
         </p>
       )}
@@ -137,13 +137,13 @@ export function AdvisorLiveTable({
 
                   {/* Llamadas */}
                   <td className="px-3 py-3.5 text-right">
-                    <span className="font-mono font-bold text-[#121417] dark:text-white">{advisor.today.callsMade}</span>
+                    <span className="tabular-nums font-bold text-[#121417] dark:text-white">{advisor.today.callsMade}</span>
                     <span className="text-[10px] text-[#8C929D] block">({advisor.today.callsAnswered} cont.)</span>
                   </td>
 
                   {/* Mensajes enviados hoy */}
                   <td className="px-3 py-3.5 text-right">
-                    <span className="font-mono font-bold text-[#121417] dark:text-white">{advisor.today.totalMessagesSent}</span>
+                    <span className="tabular-nums font-bold text-[#121417] dark:text-white">{advisor.today.totalMessagesSent}</span>
                     {advisor.today.totalMessagesSent > 0 && (
                       <span className="text-[10px] text-[#8C929D] block font-medium">
                         (WA: {advisor.today.whatsappSent} · FB: {advisor.today.messengerSent} · IG: {advisor.today.instagramSent} · SMS: {advisor.today.smsSent})
@@ -169,7 +169,7 @@ export function AdvisorLiveTable({
                         >
                           {advisor.today.slaResponseRate}% a tiempo
                         </span>
-                        <span className="text-[9px] text-[#8C929D] font-mono">
+                        <span className="text-[9px] text-[#8C929D] tabular-nums">
                           {advisor.today.slaOkCount ?? 0} rápidas • {advisor.today.slaBreachedCount ?? 0} lentas
                         </span>
                       </div>
@@ -179,7 +179,7 @@ export function AdvisorLiveTable({
                   </td>
 
                   {/* Tiempo hablado */}
-                  <td className="px-3 py-3.5 text-right font-mono font-bold text-[#121417] dark:text-white">{formatClock(advisor.today.talkTimeSec)}</td>
+                  <td className="px-3 py-3.5 text-right tabular-nums font-bold text-[#121417] dark:text-white">{formatClock(advisor.today.talkTimeSec)}</td>
 
                   {/* Última actividad */}
                   <td className="px-3 py-3.5 text-right text-[#8C929D] whitespace-nowrap font-medium">{timeOf(advisor.lastActivityAt)}</td>

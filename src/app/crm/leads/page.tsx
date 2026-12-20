@@ -874,7 +874,7 @@ function LeadsPageContent() {
                             </a>
                           )}
                           <div className="flex items-center gap-1.5">
-                            <span className="text-[#667085] dark:text-[#8C929D] font-mono">
+                            <span className="text-[#667085] dark:text-[#8C929D] tabular-nums">
                               {lead.phone || lead.normalizedPhone || "—"}
                             </span>
                             {waNumber && (
@@ -1166,7 +1166,7 @@ function LeadsPageContent() {
                       {selectedLead.externalFormId ? `Formulario Meta Lead Ads` : selectedLead.source}
                     </div>
                     {selectedLead.externalFormId && (
-                      <div className="text-[9px] text-[#667085] dark:text-[#8C929D] font-mono mt-0.5">Form ID: {selectedLead.externalFormId}</div>
+                      <div className="text-[9px] text-[#667085] dark:text-[#8C929D] tabular-nums mt-0.5">Form ID: {selectedLead.externalFormId}</div>
                     )}
                   </div>
 
@@ -1176,7 +1176,7 @@ function LeadsPageContent() {
                       {selectedLead.externalAdId ? `Anuncio Meta` : (selectedLead.campaign || "Lead Inbound")}
                     </div>
                     {selectedLead.externalAdId && (
-                      <div className="text-[9px] text-[#667085] dark:text-[#8C929D] font-mono mt-0.5">Ad ID: {selectedLead.externalAdId}</div>
+                      <div className="text-[9px] text-[#667085] dark:text-[#8C929D] tabular-nums mt-0.5">Ad ID: {selectedLead.externalAdId}</div>
                     )}
                   </div>
                 </div>
@@ -1204,7 +1204,7 @@ function LeadsPageContent() {
 
                   <div className="p-3.5 rounded-2xl bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] flex items-center justify-between text-xs">
                     <span className="text-[#667085] dark:text-[#8C929D] font-medium">Número de Teléfono:</span>
-                    <span className="font-mono font-bold text-[#121417] dark:text-white">
+                    <span className="tabular-nums font-bold text-[#121417] dark:text-white">
                       {selectedLead.phone || selectedLead.normalizedPhone || "No registrado"}
                     </span>
                   </div>
@@ -1345,7 +1345,7 @@ function LeadsPageContent() {
                       <span className="font-bold text-[#121417] dark:text-white">
                         {m.name} ({m.companyName || "Sin empresa"})
                       </span>
-                      <span className="text-[#8C929D] font-mono">
+                      <span className="text-[#8C929D] tabular-nums">
                         {m.email || m.phone}
                       </span>
                     </div>

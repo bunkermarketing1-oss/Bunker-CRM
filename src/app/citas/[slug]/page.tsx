@@ -251,7 +251,7 @@ export default function PublicBookingPage({ params }: { params: { slug: string }
                 {client.phone && (
                   <div className="pt-2 border-t border-[#E2E5EB] dark:border-[#242A35] flex items-start gap-2">
                     <Phone className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                    <span className="text-[#8C929D] font-mono">{client.phone}</span>
+                    <span className="text-[#8C929D] tabular-nums">{client.phone}</span>
                   </div>
                 )}
               </div>

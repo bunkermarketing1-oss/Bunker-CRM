@@ -45,7 +45,7 @@ export default function EditorialCalendarPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-8 text-center text-xs text-[#8C929D] font-mono animate-pulse">
+        <div className="p-8 text-center text-xs text-[#8C929D] tabular-nums animate-pulse">
           Cargando calendario editorial...
         </div>
       }

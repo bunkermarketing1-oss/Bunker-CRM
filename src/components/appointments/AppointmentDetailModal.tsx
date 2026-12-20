@@ -190,7 +190,7 @@ export function AppointmentDetailModal({
             {appointment.customerPhone && (
               <div className="flex items-center justify-between">
                 <span className="text-[#8C929D]">Teléfono:</span>
-                <span className="font-mono text-[#121417] dark:text-white flex items-center gap-1">
+                <span className="tabular-nums text-[#121417] dark:text-white flex items-center gap-1">
                   <Phone className="w-3 h-3 text-amber-500" />
                   <span>{appointment.customerPhone}</span>
                 </span>

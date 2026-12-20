@@ -206,7 +206,7 @@ export function SellerAttendanceModal({ sellerId, sellerName, onClose }: SellerA
                         <tr key={day.date} className="hover:bg-[#FAF9F5]/60 transition-colors">
                           <td className="py-2.5 px-4 font-medium text-[#101828] capitalize">
                             {day.dayLabel}
-                            <span className="block text-[10px] text-[#667085] font-mono">{day.date}</span>
+                            <span className="block text-[10px] text-[#667085] tabular-nums">{day.date}</span>
                           </td>
 
                           <td className="py-2.5 px-3">
@@ -227,11 +227,11 @@ export function SellerAttendanceModal({ sellerId, sellerName, onClose }: SellerA
                             )}
                           </td>
 
-                          <td className="py-2.5 px-3 font-mono text-[#101828]">
+                          <td className="py-2.5 px-3 tabular-nums text-[#101828]">
                             {day.checkInTime || <span className="text-zinc-400">—</span>}
                           </td>
 
-                          <td className="py-2.5 px-3 font-mono text-[#101828]">
+                          <td className="py-2.5 px-3 tabular-nums text-[#101828]">
                             {day.checkOutTime || <span className="text-zinc-400">—</span>}
                           </td>
 
@@ -243,12 +243,12 @@ export function SellerAttendanceModal({ sellerId, sellerName, onClose }: SellerA
                             )}
                           </td>
 
-                          <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#101828]">
+                          <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#101828]">
                             {day.callsMade}
                           </td>
 
                           <td className="py-2.5 px-4 text-right">
-                            <span className="font-mono font-semibold text-[#101828] mr-2">
+                            <span className="tabular-nums font-semibold text-[#101828] mr-2">
                               {day.totalMessages}
                             </span>
                             {day.totalMessages > 0 && (

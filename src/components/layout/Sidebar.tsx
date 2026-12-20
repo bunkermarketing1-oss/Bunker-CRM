@@ -208,7 +208,7 @@ function SidebarContent({ isOpen, onClose }: SidebarProps) {
               alt="Bunker"
               className="h-6 w-auto object-contain transition-transform group-hover:scale-105"
             />
-            <span className="text-[10px] font-mono font-bold tracking-wider text-amber-700 bg-amber-50 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/80 px-2 py-0.5 rounded-md uppercase shadow-2xs">
+            <span className="text-[10px] tabular-nums font-bold tracking-wider text-amber-700 bg-amber-50 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/80 px-2 py-0.5 rounded-md uppercase shadow-2xs">
               {isClient ? "PORTAL" : "CRM"}
             </span>
           </Link>
@@ -366,7 +366,7 @@ function SidebarContent({ isOpen, onClose }: SidebarProps) {
               <div className="px-3 text-[10px] font-semibold tracking-wider text-[#98A2B3] uppercase mb-1.5 flex items-center justify-between">
                 <span>{section.title[language]}</span>
                 {section.badge && (
-                  <span className="text-[9px] bg-amber-50 text-amber-800 border border-amber-300 px-1.5 rounded font-mono font-medium">
+                  <span className="text-[9px] bg-amber-50 text-amber-800 border border-amber-300 px-1.5 rounded tabular-nums font-medium">
                     {section.badge}
                   </span>
                 )}
@@ -400,7 +400,7 @@ function SidebarLink({ item, label, isActive }: { item: NavItem; label: string; 
         <Icon className="w-4 h-4 flex-shrink-0 text-[#98A2B3]" />
         <span className="truncate">{label}</span>
         {item.badge && (
-          <span className="ml-auto text-[8.5px] font-mono font-medium tracking-tight bg-[#F2F4F7] text-[#475467] border border-[#EAECF0] px-1.5 py-0.5 rounded whitespace-nowrap">
+          <span className="ml-auto text-[8.5px] tabular-nums font-medium tracking-tight bg-[#F2F4F7] text-[#475467] border border-[#EAECF0] px-1.5 py-0.5 rounded whitespace-nowrap">
             {item.badge}
           </span>
         )}

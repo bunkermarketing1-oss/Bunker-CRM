@@ -48,9 +48,9 @@ export default function LeadsTrendChart({ points, showTable }: LeadsTrendChartPr
             {points.map((p) => (
               <tr key={p.periodStart} className="hover:bg-[#F8F9FA] dark:hover:bg-[#1A1D24] transition-colors">
                 <td className="py-2.5 text-[#121417] dark:text-white font-medium">{p.label}</td>
-                <td className="py-2.5 text-right font-mono font-bold text-[#121417] dark:text-white">{formatNumber(p.leads)}</td>
-                <td className="py-2.5 text-right font-mono text-[#64748B] dark:text-[#94A3B8]">{formatNumber(p.converted)}</td>
-                <td className="py-2.5 text-right font-mono text-[#64748B] dark:text-[#94A3B8] font-semibold">{formatPercent(percentage(p.converted, p.leads))}</td>
+                <td className="py-2.5 text-right tabular-nums font-bold text-[#121417] dark:text-white">{formatNumber(p.leads)}</td>
+                <td className="py-2.5 text-right tabular-nums text-[#64748B] dark:text-[#94A3B8]">{formatNumber(p.converted)}</td>
+                <td className="py-2.5 text-right tabular-nums text-[#64748B] dark:text-[#94A3B8] font-semibold">{formatPercent(percentage(p.converted, p.leads))}</td>
               </tr>
             ))}
           </tbody>
@@ -65,7 +65,7 @@ export default function LeadsTrendChart({ points, showTable }: LeadsTrendChartPr
         {ticks.map((tick, i) => (
           <span
             key={tick}
-            className="absolute right-0 -translate-y-1/2 text-[10px] font-mono text-[#8C929D]"
+            className="absolute right-0 -translate-y-1/2 text-[10px] tabular-nums text-[#8C929D]"
             style={{ top: `${(i / GRID_STEPS) * 100}%` }}
           >
             {formatNumber(Math.round(tick))}

@@ -154,7 +154,7 @@ export function StaleReactivationFields({ draft, onChange }: FieldsProps<"stale_
       <label className="block">
         <span className="flex items-center justify-between text-xs font-medium text-[#4D4C48] mb-1">
           Mensaje sugerido para el asesor (opcional)
-          <span className="font-mono text-[10px] text-[#82807C]">
+          <span className="tabular-nums text-[10px] text-[#82807C]">
             {message.length}/{L.SUGGESTED_MESSAGE_MAX_LENGTH}
           </span>
         </span>

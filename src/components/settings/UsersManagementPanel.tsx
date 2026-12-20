@@ -467,7 +467,7 @@ export function UsersManagementPanel() {
                     value={createPassword}
                     onChange={(e) => setCreatePassword(e.target.value)}
                     placeholder="Contraseña inicial"
-                    className="w-full px-3.5 py-2.5 pr-10 rounded-2xl border border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] text-xs font-mono text-[#121417] dark:text-white focus:outline-none focus:border-amber-500 transition-all"
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-2xl border border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] text-xs tabular-nums text-[#121417] dark:text-white focus:outline-none focus:border-amber-500 transition-all"
                   />
                   <button
                     type="button"
@@ -530,11 +530,11 @@ export function UsersManagementPanel() {
               </div>
               <div className="flex justify-between">
                 <span className="text-[#8C929D] font-medium">Correo:</span>
-                <span className="font-bold text-[#121417] dark:text-white font-mono">{createdCredentials.email}</span>
+                <span className="font-bold text-[#121417] dark:text-white tabular-nums">{createdCredentials.email}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[#8C929D] font-medium">Contraseña:</span>
-                <span className="font-bold text-[#121417] dark:text-white font-mono">{createdCredentials.password || "Enlace enviado"}</span>
+                <span className="font-bold text-[#121417] dark:text-white tabular-nums">{createdCredentials.password || "Enlace enviado"}</span>
               </div>
             </div>
 
@@ -580,7 +580,7 @@ export function UsersManagementPanel() {
               </div>
             </div>
 
-            <div className="p-3.5 bg-[#F8F9FA] dark:bg-[#1A1D24] rounded-2xl border border-[#E2E5EB] dark:border-[#2A2E37] break-all text-xs font-mono text-[#121417] dark:text-white">
+            <div className="p-3.5 bg-[#F8F9FA] dark:bg-[#1A1D24] rounded-2xl border border-[#E2E5EB] dark:border-[#2A2E37] break-all text-xs tabular-nums text-[#121417] dark:text-white">
               {resetModalData.recoveryUrl}
             </div>
 

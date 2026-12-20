@@ -365,7 +365,7 @@ function SmsMessagingPageContent() {
                     placeholder="+57 300 123 4567 o +52 55 1234 5678"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl pl-9 pr-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757] font-mono"
+                    className="w-full bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl pl-9 pr-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757] tabular-nums"
                   />
                 </div>
                 <p className="text-[10px] text-[#82807C] mt-1">Incluye siempre el código de país con el signo +.</p>
@@ -376,7 +376,7 @@ function SmsMessagingPageContent() {
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-medium text-[#4D4C48]">Cuerpo del Mensaje *</label>
                   <span
-                    className={`text-[10px] font-mono ${
+                    className={`text-[10px] tabular-nums ${
                       messageText.length > 160 ? "text-amber-700 font-semibold" : "text-[#82807C]"
                     }`}
                   >
@@ -430,7 +430,7 @@ function SmsMessagingPageContent() {
               <div className="flex items-center gap-2">
                 <History className="w-4 h-4 text-emerald-600" />
                 <h2 className="text-sm font-semibold text-[#1F1E1D]">Historial de Mensajes</h2>
-                <span className="text-[11px] text-[#82807C] font-mono">({filteredMessages.length})</span>
+                <span className="text-[11px] text-[#82807C] tabular-nums">({filteredMessages.length})</span>
               </div>
 
               <div className="flex items-center gap-2">
@@ -495,7 +495,7 @@ function SmsMessagingPageContent() {
                     className="py-3.5 space-y-2 hover:bg-[#FAF9F5] px-2 rounded-xl transition-colors"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#1F1E1D] font-mono flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-semibold text-[#1F1E1D] tabular-nums flex items-center gap-1.5 flex-wrap">
                         {msg.direction === MESSAGE_DIRECTION.INBOUND ? (
                           <span className="flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full text-[10px] font-sans font-medium">
                             <ArrowDownLeft className="w-3 h-3" />
@@ -602,7 +602,7 @@ function SmsMessagingPageContent() {
                 Cuando un destinatario responde con alguna de estas palabras, queda automáticamente registrado en la lista
                 negra global y no volverá a recibir mensajes:
               </p>
-              <div className="flex flex-wrap gap-1.5 font-mono text-[11px] font-semibold text-red-700">
+              <div className="flex flex-wrap gap-1.5 tabular-nums text-[11px] font-semibold text-red-700">
                 <span className="bg-red-50 px-2 py-0.5 rounded border border-red-200">BAJA</span>
                 <span className="bg-red-50 px-2 py-0.5 rounded border border-red-200">STOP</span>
                 <span className="bg-red-50 px-2 py-0.5 rounded border border-red-200">ALTO</span>
@@ -620,7 +620,7 @@ function SmsMessagingPageContent() {
                 Si un usuario previamente dado de baja desea volver a recibir comunicaciones, puede enviar cualquiera de
                 las siguientes palabras:
               </p>
-              <div className="flex flex-wrap gap-1.5 font-mono text-[11px] font-semibold text-emerald-700">
+              <div className="flex flex-wrap gap-1.5 tabular-nums text-[11px] font-semibold text-emerald-700">
                 <span className="bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">ALTA</span>
                 <span className="bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">START</span>
                 <span className="bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">UNSTOP</span>
@@ -642,7 +642,7 @@ function SmsMessagingPageContent() {
 
             <div className="text-xs text-[#4D4C48] space-y-2 bg-[#FAF9F5] p-3.5 rounded-xl border border-[#E8E6DF]">
               <div>
-                <strong>Destinatario:</strong> <span className="font-mono text-[#1F1E1D]">{phone}</span>
+                <strong>Destinatario:</strong> <span className="tabular-nums text-[#1F1E1D]">{phone}</span>
               </div>
               <div>
                 <strong>Mensaje:</strong> &ldquo;{messageText}&rdquo;

@@ -54,7 +54,7 @@ export function AttendanceCheckInButton() {
             <span className="relative inline-flex rounded-full h-2 w-2 bg-[#121417]" />
           </span>
           <span className="text-[11px] font-black">En Turno</span>
-          <span className="font-mono text-[10px] bg-[#121417] text-white px-2 py-0.5 rounded-full">
+          <span className="tabular-nums text-[10px] bg-[#121417] text-white px-2 py-0.5 rounded-full">
             {liveClock}
           </span>
         </button>

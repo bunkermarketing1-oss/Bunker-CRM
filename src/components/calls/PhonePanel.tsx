@@ -254,7 +254,7 @@ export function PhonePanel(props: PhonePanelProps) {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-emerald-900 truncate">Llamada entrante de:</p>
-              <p className="text-sm font-mono font-bold text-emerald-950 truncate">{incoming.from}</p>
+              <p className="text-sm tabular-nums font-bold text-emerald-950 truncate">{incoming.from}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 pt-1">
@@ -298,7 +298,7 @@ export function PhonePanel(props: PhonePanelProps) {
               </p>
             </div>
             <div className="text-right">
-              <span className="text-xl font-mono font-bold text-[#E5C158]">{elapsed}</span>
+              <span className="text-xl tabular-nums font-bold text-[#E5C158]">{elapsed}</span>
               <p className="text-[10px] text-slate-400">tiempo transcurrido</p>
             </div>
           </div>
@@ -308,7 +308,7 @@ export function PhonePanel(props: PhonePanelProps) {
             <div className="pt-3 border-t border-slate-800 space-y-2 animate-in fade-in">
               <div className="flex items-center justify-between text-xs text-slate-400">
                 <span>Marcador de tonos (DTMF):</span>
-                <span className="font-mono text-[#E5C158] font-bold">{inCallDigits || "—"}</span>
+                <span className="tabular-nums text-[#E5C158] font-bold">{inCallDigits || "—"}</span>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
                 {DIAL_KEYS.map((k) => (
@@ -316,7 +316,7 @@ export function PhonePanel(props: PhonePanelProps) {
                     key={k.digit}
                     type="button"
                     onClick={() => handleInCallDigitPress(k.digit)}
-                    className="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-mono font-bold text-sm transition-all cursor-pointer"
+                    className="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white tabular-nums font-bold text-sm transition-all cursor-pointer"
                   >
                     {k.digit}
                   </button>
@@ -386,7 +386,7 @@ export function PhonePanel(props: PhonePanelProps) {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs text-[#344054]">
                   <span className="font-semibold">Seleccionar Lista de Contacto:</span>
-                  <span className="text-[11px] text-[#667085] font-mono">
+                  <span className="text-[11px] text-[#667085] tabular-nums">
                     {filteredLeads.length} con teléfono
                   </span>
                 </div>
@@ -402,7 +402,7 @@ export function PhonePanel(props: PhonePanelProps) {
                     }`}
                   >
                     <span>Todos</span>
-                    <span className="text-[10px] font-mono opacity-80">({counts.all})</span>
+                    <span className="text-[10px] tabular-nums opacity-80">({counts.all})</span>
                   </button>
 
                   <button
@@ -416,7 +416,7 @@ export function PhonePanel(props: PhonePanelProps) {
                   >
                     <MessageSquare className="w-3 h-3" />
                     <span>WhatsApp</span>
-                    <span className="text-[10px] font-mono opacity-80">({counts.whatsapp})</span>
+                    <span className="text-[10px] tabular-nums opacity-80">({counts.whatsapp})</span>
                   </button>
 
                   <button
@@ -430,7 +430,7 @@ export function PhonePanel(props: PhonePanelProps) {
                   >
                     <Smartphone className="w-3 h-3" />
                     <span>SMS</span>
-                    <span className="text-[10px] font-mono opacity-80">({counts.sms})</span>
+                    <span className="text-[10px] tabular-nums opacity-80">({counts.sms})</span>
                   </button>
 
                   <button
@@ -444,7 +444,7 @@ export function PhonePanel(props: PhonePanelProps) {
                   >
                     <Megaphone className="w-3 h-3" />
                     <span>Pautas</span>
-                    <span className="text-[10px] font-mono opacity-80">({counts.metaAds})</span>
+                    <span className="text-[10px] tabular-nums opacity-80">({counts.metaAds})</span>
                   </button>
 
                   <button
@@ -458,7 +458,7 @@ export function PhonePanel(props: PhonePanelProps) {
                   >
                     <User className="w-3 h-3" />
                     <span>CRM</span>
-                    <span className="text-[10px] font-mono opacity-80">({counts.manual})</span>
+                    <span className="text-[10px] tabular-nums opacity-80">({counts.manual})</span>
                   </button>
                 </div>
               </div>
@@ -506,7 +506,7 @@ export function PhonePanel(props: PhonePanelProps) {
                             );
                           })()}
                         </div>
-                        <p className="text-xs font-mono font-semibold text-emerald-800">{selectedLead.phone}</p>
+                        <p className="text-xs tabular-nums font-semibold text-emerald-800">{selectedLead.phone}</p>
                         {selectedLead.companyName && (
                           <p className="text-[11px] text-[#475467] truncate">{selectedLead.companyName}</p>
                         )}
@@ -583,7 +583,7 @@ export function PhonePanel(props: PhonePanelProps) {
                                 <p className="text-xs font-semibold text-[#101828] group-hover:text-emerald-950 truncate">
                                   {l.name}
                                 </p>
-                                <p className="text-[11px] font-mono text-[#667085] group-hover:text-emerald-800 truncate">
+                                <p className="text-[11px] tabular-nums text-[#667085] group-hover:text-emerald-800 truncate">
                                   {l.phone}
                                 </p>
                               </div>
@@ -618,7 +618,7 @@ export function PhonePanel(props: PhonePanelProps) {
                     onChange={(e) => setCustomPhone(e.target.value)}
                     onKeyDown={handlePhoneInputKeyDown}
                     placeholder="+1 469 123 4567"
-                    className="w-full bg-[#F9FAFB] border border-[#EAECF0] rounded-2xl px-4 py-3 text-lg font-mono font-bold text-[#101828] focus:outline-none focus:border-amber-500 focus:bg-white transition-colors pr-12 tracking-wide"
+                    className="w-full bg-[#F9FAFB] border border-[#EAECF0] rounded-2xl px-4 py-3 text-lg tabular-nums font-bold text-[#101828] focus:outline-none focus:border-amber-500 focus:bg-white transition-colors pr-12 tracking-wide"
                   />
                   {customPhone.length > 0 && (
                     <button

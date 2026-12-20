@@ -198,7 +198,7 @@ export default function CampaignAdsModal({
                           <h4 className="text-xs font-semibold text-[#101828] truncate" title={ad.name}>
                             {ad.name}
                           </h4>
-                          <span className="text-[10px] text-[#667085] font-mono">
+                          <span className="text-[10px] text-[#667085] tabular-nums">
                             ID: {ad.id}
                           </span>
                         </div>

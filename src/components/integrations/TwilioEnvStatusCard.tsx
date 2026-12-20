@@ -154,7 +154,7 @@ export function TwilioEnvStatusCard({ name, description, status }: TwilioEnvStat
                 key={v.name}
                 className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#FAF9F5] border border-[#E8E6DF]"
               >
-                <span className="font-mono text-[#1F1E1D] text-[10px] truncate" title={v.name}>
+                <span className="tabular-nums text-[#1F1E1D] text-[10px] truncate" title={v.name}>
                   {v.name}
                 </span>
                 {v.isSet ? (
@@ -204,7 +204,7 @@ export function TwilioEnvStatusCard({ name, description, status }: TwilioEnvStat
             {testResult.phoneNumber && (
               <div className="col-span-2">
                 <span className="text-emerald-700">Número Remitente:</span>{" "}
-                <span className="font-mono font-bold">{testResult.phoneNumber}</span>
+                <span className="tabular-nums font-bold">{testResult.phoneNumber}</span>
                 {testResult.phoneCapabilities && (
                   <span className="ml-2 text-[10px] text-emerald-700 font-normal">
                     ({testResult.phoneCapabilities.sms ? "SMS" : ""}{" "}
@@ -261,7 +261,7 @@ export function TwilioEnvStatusCard({ name, description, status }: TwilioEnvStat
                     <span>{copiedKey === "smsInbound" ? "Copiado" : "Copiar"}</span>
                   </button>
                 </div>
-                <div className="font-mono text-[10px] text-[#6B6966] break-all bg-white p-1.5 rounded border border-[#E8E6DF]">
+                <div className="tabular-nums text-[10px] text-[#6B6966] break-all bg-white p-1.5 rounded border border-[#E8E6DF]">
                   {defaultWebhooks.smsInboundUrl}
                 </div>
                 <div className="text-[10px] text-[#82807C] mt-1">Método: <strong>HTTP POST</strong></div>
@@ -279,7 +279,7 @@ export function TwilioEnvStatusCard({ name, description, status }: TwilioEnvStat
                     <span>{copiedKey === "smsStatus" ? "Copiado" : "Copiar"}</span>
                   </button>
                 </div>
-                <div className="font-mono text-[10px] text-[#6B6966] break-all bg-white p-1.5 rounded border border-[#E8E6DF]">
+                <div className="tabular-nums text-[10px] text-[#6B6966] break-all bg-white p-1.5 rounded border border-[#E8E6DF]">
                   {defaultWebhooks.smsStatusUrl}
                 </div>
               </div>
@@ -296,7 +296,7 @@ export function TwilioEnvStatusCard({ name, description, status }: TwilioEnvStat
                     <span>{copiedKey === "voiceApp" ? "Copiado" : "Copiar"}</span>
                   </button>
                 </div>
-                <div className="font-mono text-[10px] text-[#6B6966] break-all bg-white p-1.5 rounded border border-[#E8E6DF]">
+                <div className="tabular-nums text-[10px] text-[#6B6966] break-all bg-white p-1.5 rounded border border-[#E8E6DF]">
                   {defaultWebhooks.voiceAppUrl}
                 </div>
               </div>
@@ -313,7 +313,7 @@ export function TwilioEnvStatusCard({ name, description, status }: TwilioEnvStat
                     <span>{copiedKey === "voiceInbound" ? "Copiado" : "Copiar"}</span>
                   </button>
                 </div>
-                <div className="font-mono text-[10px] text-[#6B6966] break-all bg-white p-1.5 rounded border border-[#E8E6DF]">
+                <div className="tabular-nums text-[10px] text-[#6B6966] break-all bg-white p-1.5 rounded border border-[#E8E6DF]">
                   {defaultWebhooks.voiceInboundUrl}
                 </div>
               </div>
@@ -350,7 +350,7 @@ export function TwilioEnvStatusCard({ name, description, status }: TwilioEnvStat
                 placeholder="+57 300 123 4567 o +52 55 1234 5678"
                 value={testPhone}
                 onChange={(e) => setTestPhone(e.target.value)}
-                className="flex-1 bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs font-mono text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
+                className="flex-1 bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs tabular-nums text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
               />
               <button
                 type="submit"

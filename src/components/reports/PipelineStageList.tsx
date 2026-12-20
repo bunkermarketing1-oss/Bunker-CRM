@@ -20,7 +20,7 @@ export default function PipelineStageList({ stages }: PipelineStageListProps) {
               <span className="font-semibold text-[#141414] truncate">{stage.name}</span>
               <span className="text-[10px] text-[#9C988F] flex-shrink-0">{formatNumber(stage.deals)} negocios</span>
             </span>
-            <span className="font-mono text-[#141414] flex-shrink-0">{formatCompactMoney(stage.value)}</span>
+            <span className="tabular-nums text-[#141414] flex-shrink-0">{formatCompactMoney(stage.value)}</span>
           </div>
           <div className="h-2 rounded-full bg-[#F4F3EE] dark:bg-[#26262B] overflow-hidden">
             <div

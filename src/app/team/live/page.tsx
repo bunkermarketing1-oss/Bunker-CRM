@@ -214,7 +214,7 @@ function TeamLiveContent() {
             <span>En Llamada</span>
             <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
           </div>
-          <div className="text-2xl font-black text-[#121417] dark:text-white font-mono">{onCallCount}</div>
+          <div className="text-2xl font-black text-[#121417] dark:text-white tabular-nums">{onCallCount}</div>
           <p className="text-[11px] text-[#8C929D] font-medium mt-1">hablando ahora</p>
         </div>
 
@@ -223,7 +223,7 @@ function TeamLiveContent() {
             <span>Disponibles</span>
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
           </div>
-          <div className="text-2xl font-black text-[#121417] dark:text-white font-mono">{availableCount}</div>
+          <div className="text-2xl font-black text-[#121417] dark:text-white tabular-nums">{availableCount}</div>
           <p className="text-[11px] text-[#8C929D] font-medium mt-1">en línea listos</p>
         </div>
 
@@ -234,7 +234,7 @@ function TeamLiveContent() {
               check-in
             </span>
           </div>
-          <div className="text-2xl font-black text-[#121417] dark:text-white font-mono">
+          <div className="text-2xl font-black text-[#121417] dark:text-white tabular-nums">
             {checkedInCount} <span className="text-xs text-[#8C929D] font-normal">/ {advisors.length}</span>
           </div>
           <p className="text-[11px] text-[#8C929D] font-medium mt-1">ingreso registrado</p>
@@ -245,7 +245,7 @@ function TeamLiveContent() {
             <span>Llamadas Hoy</span>
             <PhoneCall className="w-3.5 h-3.5 text-amber-500" />
           </div>
-          <div className="text-2xl font-black text-[#121417] dark:text-white font-mono">{totalCallsToday}</div>
+          <div className="text-2xl font-black text-[#121417] dark:text-white tabular-nums">{totalCallsToday}</div>
           <p className="text-[11px] text-[#8C929D] font-medium mt-1">realizadas por equipo</p>
         </div>
 
@@ -254,7 +254,7 @@ function TeamLiveContent() {
             <span>Tiempo Hablado</span>
             <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold">total</span>
           </div>
-          <div className="text-2xl font-black text-[#121417] dark:text-white font-mono">{formatClock(totalTalkSec)}</div>
+          <div className="text-2xl font-black text-[#121417] dark:text-white tabular-nums">{formatClock(totalTalkSec)}</div>
           <p className="text-[11px] text-[#8C929D] font-medium mt-1">en llamadas hoy</p>
         </div>
 
@@ -263,7 +263,7 @@ function TeamLiveContent() {
             <span>Mensajes Hoy</span>
             <MessageSquare className="w-3.5 h-3.5 text-amber-500" />
           </div>
-          <div className="text-2xl font-black text-[#121417] dark:text-white font-mono">{totalMessagesToday}</div>
+          <div className="text-2xl font-black text-[#121417] dark:text-white tabular-nums">{totalMessagesToday}</div>
           <p className="text-[11px] text-[#8C929D] font-medium mt-1">WhatsApp, IG, FB & SMS</p>
         </div>
       </div>

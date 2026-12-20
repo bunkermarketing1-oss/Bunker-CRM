@@ -64,7 +64,7 @@ export function PhoneLinesPanel({ lines, clients, onCreate, onUpdate }: PhoneLin
             <p className="text-[11px] text-[#667085]">Números de Twilio y asignación de marcas</p>
           </div>
         </div>
-        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border bg-[#F8F9FA] text-[#667085] border-[#EAECF0]">
+        <span className="text-[10px] tabular-nums px-2 py-0.5 rounded-full border bg-[#F8F9FA] text-[#667085] border-[#EAECF0]">
           {visibleLines.length} {visibleLines.length === 1 ? "línea" : "líneas"}
         </span>
       </div>
@@ -91,7 +91,7 @@ export function PhoneLinesPanel({ lines, clients, onCreate, onUpdate }: PhoneLin
                   <button
                     type="button"
                     onClick={() => handleCopyNumber(line.phoneNumber)}
-                    className="inline-flex items-center gap-1 font-mono text-xs px-2 py-0.5 rounded-lg bg-white border border-[#EAECF0] text-[#344054] hover:bg-[#F2F4F7] transition-colors"
+                    className="inline-flex items-center gap-1 tabular-nums text-xs px-2 py-0.5 rounded-lg bg-white border border-[#EAECF0] text-[#344054] hover:bg-[#F2F4F7] transition-colors"
                     title="Copiar número"
                   >
                     <span>{line.phoneNumber}</span>
@@ -158,7 +158,7 @@ export function PhoneLinesPanel({ lines, clients, onCreate, onUpdate }: PhoneLin
             value={draft.phoneNumber}
             onChange={(e) => setDraft({ ...draft, phoneNumber: e.target.value })}
             aria-label="Número de Twilio"
-            className={`${inputClass} font-mono`}
+            className={`${inputClass} tabular-nums`}
           />
           <input
             required

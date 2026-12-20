@@ -112,7 +112,7 @@ export function BulkSmsPanel({ clients, onSent }: BulkSmsPanelProps) {
       <label className="block">
         <span className="flex items-center justify-between text-xs font-medium text-[#4D4C48] mb-1">
           Texto
-          <span className={`font-mono text-[10px] ${template.length > SMS_MAX_LENGTH ? "text-red-700" : "text-[#82807C]"}`}>
+          <span className={`tabular-nums text-[10px] ${template.length > SMS_MAX_LENGTH ? "text-red-700" : "text-[#82807C]"}`}>
             {template.length}/{SMS_MAX_LENGTH}
           </span>
         </span>

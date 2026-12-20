@@ -124,7 +124,7 @@ export function SmsAutomationForm({ initial, clients, onSubmit, onClose }: SmsAu
             <label className="block">
               <span className="flex items-center justify-between text-xs font-medium text-[#4D4C48] mb-1">
                 Texto del SMS
-                <span className={`font-mono text-[10px] ${draft.template.length > SMS_MAX_LENGTH ? "text-red-700" : "text-[#82807C]"}`}>
+                <span className={`tabular-nums text-[10px] ${draft.template.length > SMS_MAX_LENGTH ? "text-red-700" : "text-[#82807C]"}`}>
                   {draft.template.length}/{SMS_MAX_LENGTH}
                 </span>
               </span>
@@ -143,7 +143,7 @@ export function SmsAutomationForm({ initial, clients, onSubmit, onClose }: SmsAu
                   type="button"
                   title={description}
                   onClick={() => insertVariable(variable)}
-                  className="px-2 py-0.5 rounded-md bg-[#F4F3EE] border border-[#E8E6DF] text-[10px] font-mono text-[#4D4C48] hover:text-[#1F1E1D]"
+                  className="px-2 py-0.5 rounded-md bg-[#F4F3EE] border border-[#E8E6DF] text-[10px] tabular-nums text-[#4D4C48] hover:text-[#1F1E1D]"
                 >
                   {`{{${variable}}}`}
                 </button>

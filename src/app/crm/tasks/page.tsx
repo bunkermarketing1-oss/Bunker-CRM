@@ -293,7 +293,7 @@ function TasksContent() {
       <div className="bg-white dark:bg-[#121417] rounded-[28px] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion overflow-hidden">
         <div className="px-6 py-4 border-b border-[#E2E5EB] dark:border-[#1F242D] flex items-center justify-between bg-[#F8F9FA] dark:bg-[#16191F]">
           <span className="text-xs font-extrabold text-[#121417] dark:text-white">Lista de Tareas Asignadas</span>
-          <span className="text-[11px] text-[#8C929D] font-mono font-medium">
+          <span className="text-[11px] text-[#8C929D] tabular-nums font-medium">
             {completedCount} de {tasks.length} completadas
           </span>
         </div>
@@ -353,7 +353,7 @@ function TasksContent() {
 
                     <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[10px]">
                       {task.dueDate && (
-                        <span className="flex items-center gap-1 font-mono font-bold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 px-2 py-0.5 rounded-full">
+                        <span className="flex items-center gap-1 tabular-nums font-bold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 px-2 py-0.5 rounded-full">
                           <Calendar className="w-3 h-3 text-amber-500" />
                           Vence: {new Date(task.dueDate).toLocaleDateString()}
                         </span>

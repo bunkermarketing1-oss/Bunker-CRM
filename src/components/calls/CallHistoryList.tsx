@@ -290,7 +290,7 @@ export function CallHistoryList({ calls, loading }: { calls: CallSummary[]; load
                     </span>
                   )}
 
-                  <span className="font-mono text-[11px] font-semibold text-[#344054] px-2 py-0.5 rounded-md bg-[#F8F9FA] border border-[#EAECF0]">
+                  <span className="tabular-nums text-[11px] font-semibold text-[#344054] px-2 py-0.5 rounded-md bg-[#F8F9FA] border border-[#EAECF0]">
                     {formatDuration(call.durationSec)}
                   </span>
                   <span

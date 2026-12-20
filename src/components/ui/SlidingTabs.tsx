@@ -120,7 +120,7 @@ export default function SlidingTabs<T extends string>({
             <span>{option.label}</span>
             {option.count !== undefined && (
               <span
-                className={`text-[10px] font-mono px-1.5 py-0.5 rounded transition-colors duration-300 ${
+                className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded transition-colors duration-300 ${
                   isActive ? "bg-white/20 text-white font-medium" : "bg-[#F2F4F7] text-[#475467]"
                 }`}
               >

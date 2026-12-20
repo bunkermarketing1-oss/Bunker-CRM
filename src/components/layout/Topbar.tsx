@@ -209,7 +209,7 @@ export default function Topbar({ onOpenMenu, onOpenSearch }: TopbarProps) {
       >
         <Search className="w-3.5 h-3.5 text-[#8C929D]" />
         <span className="flex-1 text-left truncate">{t("topbar.search_placeholder", "Buscar prospectos, empresas, teléfonos...")}</span>
-        <kbd className="text-[10px] font-mono bg-white dark:bg-[#121417] px-2 py-0.5 rounded-full border border-[#E2E5EB] dark:border-[#2A2E37] text-[#475467] dark:text-[#94A3B8]">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+        <kbd className="text-[10px] tabular-nums bg-white dark:bg-[#121417] px-2 py-0.5 rounded-full border border-[#E2E5EB] dark:border-[#2A2E37] text-[#475467] dark:text-[#94A3B8]">{isMac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
 
       <div className="flex items-center gap-2 flex-shrink-0">

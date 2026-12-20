@@ -318,13 +318,13 @@ export default function SmsConsentPage() {
               <div className="max-w-md mx-auto bg-[#F8F9FA] dark:bg-[#181B22] rounded-2xl p-5 border border-[#E2E5EB] dark:border-[#242A35] text-left space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[#8C929D] font-medium">{t.registeredPhone}</span>
-                  <span className="font-mono font-bold text-[#121417] dark:text-white">
+                  <span className="tabular-nums font-bold text-[#121417] dark:text-white">
                     {successData.phone}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[#8C929D] font-medium">{t.timestamp}</span>
-                  <span className="font-mono text-[#121417] dark:text-white text-[11px]">
+                  <span className="tabular-nums text-[#121417] dark:text-white text-[11px]">
                     {new Date(successData.timestamp).toLocaleString(
                       lang === "es" ? "es-US" : "en-US",
                       { timeZone: "America/Chicago" }

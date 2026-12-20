@@ -577,7 +577,7 @@ function CampaignsPageContent() {
               >
                 <span>Todas las cuentas</span>
                 <span
-                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
+                  className={`text-[10px] tabular-nums px-1.5 py-0.2 rounded ${
                     selectedAccountId === "all" ? "bg-white/20 text-white" : "bg-[#F2F4F7] text-[#475467]"
                   }`}
                 >
@@ -607,7 +607,7 @@ function CampaignsPageContent() {
                         · {a.client.name}
                       </span>
                     )}
-                    <span className={isSelected ? "text-slate-400 text-[10px] font-mono" : "text-[#667085] text-[10px] font-mono"}>
+                    <span className={isSelected ? "text-slate-400 text-[10px] tabular-nums" : "text-[#667085] text-[10px] tabular-nums"}>
                       · {a.lastSyncAt ? `act. ${new Date(a.lastSyncAt).toLocaleDateString("es-CO")}` : "sin sinc."}
                     </span>
                   </button>
@@ -624,7 +624,7 @@ function CampaignsPageContent() {
                 {!isClient && !activeClientId && selectedAccount.client && (
                   <span className="text-amber-800/80">({selectedAccount.client.name})</span>
                 )}
-                <span className="text-amber-700 font-mono text-[11px]">· {data?.campaigns?.length || 0} campaña(s)</span>
+                <span className="text-amber-700 tabular-nums text-[11px]">· {data?.campaigns?.length || 0} campaña(s)</span>
                 <button
                   type="button"
                   onClick={() => setSelectedAccountId("all")}
@@ -688,7 +688,7 @@ function CampaignsPageContent() {
               >
                 <span>Todas</span>
                 <span
-                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                  className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded ${
                     activeNetwork === "all" ? "bg-white/20 text-white font-medium" : "bg-[#F2F4F7] text-[#475467]"
                   }`}
                 >
@@ -708,7 +708,7 @@ function CampaignsPageContent() {
                 <div className={`w-2 h-2 rounded-full ${activeNetwork === "instagram" ? "bg-white" : "bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600"}`} />
                 <span>Instagram</span>
                 <span
-                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                  className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded ${
                     activeNetwork === "instagram" ? "bg-white/20 text-white font-medium" : "bg-[#F2F4F7] text-[#475467]"
                   }`}
                 >
@@ -728,7 +728,7 @@ function CampaignsPageContent() {
                 <div className={`w-2 h-2 rounded-full ${activeNetwork === "facebook" ? "bg-white" : "bg-[#1877F2]"}`} />
                 <span>Facebook</span>
                 <span
-                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                  className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded ${
                     activeNetwork === "facebook" ? "bg-white/20 text-white font-medium" : "bg-[#F2F4F7] text-[#475467]"
                   }`}
                 >
@@ -748,7 +748,7 @@ function CampaignsPageContent() {
                 <div className={`w-2 h-2 rounded-full ${activeNetwork === "whatsapp" ? "bg-white" : "bg-[#25D366]"}`} />
                 <span>WhatsApp</span>
                 <span
-                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                  className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded ${
                     activeNetwork === "whatsapp" ? "bg-white/20 text-white font-medium" : "bg-[#F2F4F7] text-[#475467]"
                   }`}
                 >
@@ -769,7 +769,7 @@ function CampaignsPageContent() {
                   <div className="w-2 h-2 rounded-full bg-black" />
                   <span>TikTok Ads</span>
                   <span
-                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                    className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded ${
                       activeNetwork === "tiktok" ? "bg-white/20 text-white font-medium" : "bg-[#F2F4F7] text-[#475467]"
                     }`}
                   >

@@ -659,7 +659,7 @@ export default function LeadDetailPage() {
                     <div className="text-[10px] text-[#82807C] uppercase tracking-wider font-semibold">
                       Teléfono / WhatsApp
                     </div>
-                    <div className="font-semibold text-[#101828] mt-0.5 font-mono">
+                    <div className="font-semibold text-[#101828] mt-0.5 tabular-nums">
                       {lead.phone || lead.normalizedPhone || "No registrado"}
                     </div>
                   </div>

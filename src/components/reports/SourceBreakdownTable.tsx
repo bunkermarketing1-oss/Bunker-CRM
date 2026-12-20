@@ -42,14 +42,14 @@ export default function SourceBreakdownTable({ rows }: SourceBreakdownTableProps
                       style={{ width: `${(row.leads / maxLeads) * 100}%` }}
                     />
                   </div>
-                  <span className="sm:w-10 text-right font-mono font-bold text-[#121417] dark:text-white">{formatNumber(row.leads)}</span>
+                  <span className="sm:w-10 text-right tabular-nums font-bold text-[#121417] dark:text-white">{formatNumber(row.leads)}</span>
                 </div>
               </td>
               <td className="py-3 px-2 text-right">
-                <span className="font-mono font-bold text-[#121417] dark:text-white">{formatPercent(row.conversionRate)}</span>
+                <span className="tabular-nums font-bold text-[#121417] dark:text-white">{formatPercent(row.conversionRate)}</span>
                 <span className="block text-[10px] text-[#8C929D] font-medium">{formatNumber(row.converted)} conv.</span>
               </td>
-              <td className="hidden sm:table-cell py-3 px-2 text-right font-mono font-bold text-[#64748B] dark:text-[#94A3B8]">{formatCompactMoney(row.estimatedValue)}</td>
+              <td className="hidden sm:table-cell py-3 px-2 text-right tabular-nums font-bold text-[#64748B] dark:text-[#94A3B8]">{formatCompactMoney(row.estimatedValue)}</td>
             </tr>
           ))}
         </tbody>
