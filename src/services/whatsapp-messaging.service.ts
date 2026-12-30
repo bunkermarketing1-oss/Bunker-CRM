@@ -221,6 +221,37 @@ export async function sendWhatsAppOutboundMessage({
   };
 }
 
+interface WhatsAppStatusError {
+  code?: number;
+  title?: string;
+  message?: string;
+  error_data?: { details?: string };
+}
+
+interface WhatsAppStatusUpdate {
+  id?: string;
+  status?: string;
+  errors?: WhatsAppStatusError[];
+}
+
+// Códigos de Meta: https://developers.facebook.com/docs/whatsapp/cloud-api/support/error-codes
+const WHATSAPP_STATUS_ERROR_MESSAGES: Record<number, string> = {
+  131047: "Han pasado más de 24 horas desde el último mensaje del cliente. Envía una plantilla aprobada o espera a que te escriba.",
+  131042: "Meta rechazó el envío por un problema de pago en la cuenta de WhatsApp Business. Revisa el método de pago en Business Manager.",
+  131026: "El destinatario no pudo recibir el mensaje (puede no tener WhatsApp activo o usar una versión antigua).",
+  131049: "Meta limitó el envío para cuidar la experiencia del usuario. Intenta más tarde o con otra plantilla.",
+  131050: "El cliente bloqueó los mensajes de marketing de esta empresa.",
+};
+
+function describeWhatsAppStatusError(errors?: WhatsAppStatusError[]): string {
+  const first = errors?.[0];
+  if (!first) return "Meta rechazó el mensaje sin indicar el motivo.";
+  const known = first.code ? WHATSAPP_STATUS_ERROR_MESSAGES[first.code] : undefined;
+  if (known) return known;
+  const detail = first.error_data?.details || first.message || first.title || "Motivo desconocido";
+  return `Meta rechazó el mensaje (#${first.code ?? "?"}): ${detail}`;
+}
+
 /**
  * Procesa el webhook oficial de WhatsApp Business Cloud API (`object: "whatsapp_business_account"`).
  */
@@ -241,7 +272,7 @@ export async function processWhatsAppWebhook(payload: Record<string, unknown>): 
       const phoneNumberId = metadata.phone_number_id;
 
       // 1. Procesar actualizaciones de estado de entrega (delivered, read, failed)
-      const statuses = (value.statuses as Array<Record<string, string>>) || [];
+      const statuses = (value.statuses as WhatsAppStatusUpdate[]) || [];
       for (const st of statuses) {
         if (!st.id || !st.status) continue;
         try {
@@ -255,6 +286,9 @@ export async function processWhatsAppWebhook(payload: Record<string, unknown>): 
             data: {
               status: mappedStatus,
               deliveredAt: mappedStatus === MESSAGE_STATUS.DELIVERED || mappedStatus === MESSAGE_STATUS.READ ? new Date() : undefined,
+              // Meta acepta el envío (devuelve wamid) y rechaza después por webhook: sin guardar
+              // el motivo aquí, el asesor solo ve "No se envió" sin saber por qué.
+              ...(mappedStatus === MESSAGE_STATUS.FAILED ? { errorMessage: describeWhatsAppStatusError(st.errors) } : {}),
             },
           });
           processed++;

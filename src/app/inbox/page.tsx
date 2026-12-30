@@ -719,7 +719,11 @@ function UnifiedInboxPageContent() {
     return [...activeConversation.messages].reverse().find((m) => m.direction === "inbound") || null;
   }, [activeConversation?.messages]);
 
-  const isMetaChannel = activeConversation?.channel === "messenger" || activeConversation?.channel === "instagram";
+  // WhatsApp Cloud API también aplica la ventana de 24 h: fuera de ella solo acepta plantillas.
+  const isMetaChannel =
+    activeConversation?.channel === "messenger" ||
+    activeConversation?.channel === "instagram" ||
+    activeConversation?.channel === "whatsapp";
 
   const is24hExpired = useMemo(() => {
     if (!isMetaChannel || !lastInboundMsg?.createdAt) return false;
