@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
-import { Phone, RefreshCw, Building2, Globe } from "lucide-react";
+import { Phone, RefreshCw, Building2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { CALL_DIRECTION, CALL_STATUS } from "@/lib/constants/voice";
 import { useCalls } from "@/hooks/useCalls";
@@ -46,8 +46,6 @@ function CallsContent() {
       setSelectedClientId(urlClientId);
     }
   }, [urlClientId]);
-
-  const activeClient = selectedClientId && selectedClientId !== "all" ? clientOptions.find((c) => c.id === selectedClientId) : null;
 
   // Teléfono del navegador
   const device = useVoiceDevice({
@@ -114,22 +112,6 @@ function CallsContent() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#EAECF0]">
         <div>
-          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-md border border-amber-200">
-              Telefonía VoIP
-            </span>
-            {activeClient ? (
-              <span className="text-[11px] font-semibold text-[#101828] bg-[#F8F9FA] px-2.5 py-0.5 rounded-md border border-[#EAECF0] flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-amber-600" />
-                Filtrando por: <strong>{activeClient.name}</strong>
-              </span>
-            ) : (
-              <span className="text-[11px] font-semibold text-[#344054] bg-[#F8F9FA] px-2.5 py-0.5 rounded-md border border-[#EAECF0] flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-blue-600" />
-                Todas las Llamadas (Global)
-              </span>
-            )}
-          </div>
           <h1 className="text-2xl font-bold text-[#101828] tracking-tight flex items-center gap-2.5">
             <Phone className="w-6 h-6 text-amber-500 shrink-0" />
             <span>Central Telefónica & Marcación</span>
