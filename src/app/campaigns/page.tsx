@@ -879,10 +879,10 @@ function CampaignsPageContent() {
             </div>
           </div>
 
-          {/* Campaigns list (tarjetas nativas en móvil + tabla en escritorio) */}
-          <div className="rounded-2xl md:rounded-xl bg-white border border-[#EAECF0] shadow-xs overflow-hidden">
-            {/* Vista móvil en tarjetas limpias */}
-            <div className="md:hidden divide-y divide-[#F0EFEA]">
+          {/* Campaigns list (tarjetas verticales sin scroll lateral en móvil/tablet + tabla en escritorio) */}
+          <div className="rounded-2xl lg:rounded-xl bg-white border border-[#EAECF0] shadow-xs overflow-hidden">
+            {/* Vista móvil/tablet en tarjetas limpias */}
+            <div className="lg:hidden divide-y divide-[#F0EFEA]">
               {filteredCampaigns.length === 0 ? (
                 <div className="px-4 py-10 text-center text-[#667085] space-y-3">
                   {!data?.campaigns || data.campaigns.length === 0 ? (
@@ -972,11 +972,18 @@ function CampaignsPageContent() {
                           </span>
                         </div>
                         <div className="rounded-xl bg-[#F8F9FA] px-3 py-2">
-                          <span className="text-[10px] text-[#667085] block">Alcance / Presup.</span>
+                          <span className="text-[10px] text-[#667085] block">Presupuesto · Alcance</span>
                           <span className="font-semibold text-[#344054] tabular-nums">
-                            {fmtNumber(c.impressions)} imp.
+                            {c.budget ? `${fmtMoney(c.budget, c.currency)}${c.budgetType === "daily" ? "/d" : ""}` : "Sin presup."} · {fmtNumber(c.impressions)} imp.
                           </span>
                         </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] pt-1 border-t border-[#F4F5F7]">
+                        <span className="text-[#667085]">
+                          {c.conversions > 0 ? `Costo/Lead: ${fmtMoney(c.costPerConversion, c.currency)}` : "Toca para ver anuncios"}
+                        </span>
+                        <span className="font-bold text-amber-700">Ver anuncios →</span>
                       </div>
                     </button>
                   );
@@ -985,7 +992,7 @@ function CampaignsPageContent() {
             </div>
 
             {/* Vista escritorio en tabla completa */}
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="bg-[#F8F9FA] text-slate-500 border-b border-[#EAECF0]">
                   <tr>

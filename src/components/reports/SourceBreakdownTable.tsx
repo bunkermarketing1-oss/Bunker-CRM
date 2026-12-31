@@ -11,8 +11,43 @@ export default function SourceBreakdownTable({ rows }: SourceBreakdownTableProps
   const maxLeads = Math.max(1, ...rows.map((row) => row.leads));
 
   return (
-    <div className="-mx-1 overflow-x-auto">
-      <table className="w-full text-xs">
+    <>
+      {/* Vista móvil en tarjetas verticales (incluye barra y valor estimado sin scroll lateral) */}
+      <div className="sm:hidden divide-y divide-[#E2E5EB] dark:divide-[#1F242D]">
+        {rows.map((row) => (
+          <div key={row.source} className="py-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-xs font-bold text-[#121417] dark:text-white truncate">{row.label}</span>
+                {row.isPaid && (
+                  <span className="orvion-badge-gold text-[9px] px-2 py-0.5 shrink-0">Pauta</span>
+                )}
+              </div>
+              <span className="text-xs font-black text-[#121417] dark:text-white tabular-nums shrink-0">
+                {formatNumber(row.leads)} leads
+              </span>
+            </div>
+
+            <div className="h-2 rounded-full bg-[#F3F4F7] dark:bg-[#1E2229] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-amber-500 dark:bg-amber-400"
+                style={{ width: `${(row.leads / maxLeads) * 100}%` }}
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+              <span>
+                Conversión: <strong className="text-[#121417] dark:text-white tabular-nums">{formatPercent(row.conversionRate)}</strong> ({formatNumber(row.converted)})
+              </span>
+              <span className="font-bold tabular-nums">{formatCompactMoney(row.estimatedValue)}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Vista escritorio en tabla */}
+      <div className="hidden sm:block -mx-1 overflow-x-auto">
+        <table className="w-full text-xs">
         <thead>
           <tr className="text-[11px] text-[#8C929D] border-b border-[#E2E5EB] dark:border-[#2A2E37]">
             <th className="text-left font-bold py-2.5 px-2">Canal / Fuente</th>
@@ -54,6 +89,7 @@ export default function SourceBreakdownTable({ rows }: SourceBreakdownTableProps
           ))}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 }

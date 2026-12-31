@@ -122,8 +122,8 @@ export function AdvisorLiveTable({
         </div>
       ) : (
         <>
-          {/* Vista móvil en tarjetas limpias (sin scroll horizontal incómodo) */}
-          <div className="md:hidden divide-y divide-[#F2F4F7] dark:divide-[#1F242D]">
+          {/* Vista móvil/tablet en tarjetas limpias (sin scroll horizontal) */}
+          <div className="lg:hidden divide-y divide-[#F2F4F7] dark:divide-[#1F242D]">
             {advisors.map((advisor) => (
               <div
                 key={advisor.userId}
@@ -172,7 +172,7 @@ export function AdvisorLiveTable({
           </div>
 
           {/* Vista escritorio en tabla completa */}
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-[#F8F9FA] dark:bg-[#181B22] text-[#8C929D] text-[11px] border-b border-[#F2F4F7] dark:border-[#1F242D]">
               <tr>

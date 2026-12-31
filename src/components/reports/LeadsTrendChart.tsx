@@ -34,28 +34,44 @@ export default function LeadsTrendChart({ points, showTable }: LeadsTrendChartPr
 
   if (showTable) {
     return (
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="text-[11px] text-[#8C929D] border-b border-[#E2E5EB] dark:border-[#2A2E37]">
-              <th className="text-left font-bold py-2.5">Período</th>
-              <th className="text-right font-bold py-2.5">Leads</th>
-              <th className="text-right font-bold py-2.5">Convertidos</th>
-              <th className="text-right font-bold py-2.5">Conversión</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#E2E5EB] dark:divide-[#1F242D]">
-            {points.map((p) => (
-              <tr key={p.periodStart} className="hover:bg-[#F8F9FA] dark:hover:bg-[#1A1D24] transition-colors">
-                <td className="py-2.5 text-[#121417] dark:text-white font-medium">{p.label}</td>
-                <td className="py-2.5 text-right tabular-nums font-bold text-[#121417] dark:text-white">{formatNumber(p.leads)}</td>
-                <td className="py-2.5 text-right tabular-nums text-[#64748B] dark:text-[#94A3B8]">{formatNumber(p.converted)}</td>
-                <td className="py-2.5 text-right tabular-nums text-[#64748B] dark:text-[#94A3B8] font-semibold">{formatPercent(percentage(p.converted, p.leads))}</td>
+      <>
+        <div className="sm:hidden divide-y divide-[#E2E5EB] dark:divide-[#1F242D]">
+          {points.map((p) => (
+            <div key={p.periodStart} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-[#121417] dark:text-white">{p.label}</span>
+              <div className="flex items-center gap-3 text-[11px] tabular-nums">
+                <span className="font-bold text-[#121417] dark:text-white">{formatNumber(p.leads)} leads</span>
+                <span className="text-[#64748B] dark:text-[#94A3B8]">
+                  {formatNumber(p.converted)} conv. ({formatPercent(percentage(p.converted, p.leads))})
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-[11px] text-[#8C929D] border-b border-[#E2E5EB] dark:border-[#2A2E37]">
+                <th className="text-left font-bold py-2.5">Período</th>
+                <th className="text-right font-bold py-2.5">Leads</th>
+                <th className="text-right font-bold py-2.5">Convertidos</th>
+                <th className="text-right font-bold py-2.5">Conversión</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-[#E2E5EB] dark:divide-[#1F242D]">
+              {points.map((p) => (
+                <tr key={p.periodStart} className="hover:bg-[#F8F9FA] dark:hover:bg-[#1A1D24] transition-colors">
+                  <td className="py-2.5 text-[#121417] dark:text-white font-medium">{p.label}</td>
+                  <td className="py-2.5 text-right tabular-nums font-bold text-[#121417] dark:text-white">{formatNumber(p.leads)}</td>
+                  <td className="py-2.5 text-right tabular-nums text-[#64748B] dark:text-[#94A3B8]">{formatNumber(p.converted)}</td>
+                  <td className="py-2.5 text-right tabular-nums text-[#64748B] dark:text-[#94A3B8] font-semibold">{formatPercent(percentage(p.converted, p.leads))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
     );
   }
 

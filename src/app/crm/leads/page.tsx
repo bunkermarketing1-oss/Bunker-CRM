@@ -756,8 +756,8 @@ function LeadsPageContent() {
           )}
         </div>
 
-        {/* Vista móvil en tarjetas limpias */}
-        <div className="md:hidden divide-y divide-[#E2E5EB] dark:divide-[#1F242D]">
+        {/* Vista móvil/tablet en tarjetas limpias (sin scroll lateral) */}
+        <div className="lg:hidden divide-y divide-[#E2E5EB] dark:divide-[#1F242D]">
           {loading ? (
             <div className="py-12 text-center text-[#667085] dark:text-[#8C929D] text-xs">
               <Loader2 className="w-5 h-5 animate-spin mx-auto text-amber-500 mb-2" />
@@ -904,7 +904,7 @@ function LeadsPageContent() {
         </div>
 
         {/* Vista escritorio en tabla completa */}
-        <div className="hidden md:block overflow-x-auto">
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[#E2E5EB] dark:border-[#1F242D] text-[11px] font-bold text-[#667085] dark:text-[#8C929D] bg-[#F8F9FA]/60 dark:bg-[#1A1D24]/60">

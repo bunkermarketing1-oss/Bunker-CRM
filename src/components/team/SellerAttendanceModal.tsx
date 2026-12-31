@@ -188,7 +188,72 @@ export function SellerAttendanceModal({ sellerId, sellerName, onClose }: SellerA
                   <span className="text-[11px] text-[#667085]">Hora y duración exacta de turnos</span>
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* Vista móvil en tarjetas día por día (sin desplazamiento horizontal) */}
+                <div className="md:hidden divide-y divide-[#F0EEE8]">
+                  {data.days.map((day) => (
+                    <div key={day.date} className="p-3.5 space-y-2.5 bg-white">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-[#101828] capitalize">{day.dayLabel}</p>
+                          <p className="text-[10px] text-[#667085] tabular-nums">{day.date}</p>
+                        </div>
+                        {day.status === "completed" ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            Turno Completo
+                          </span>
+                        ) : day.status === "in_progress" ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
+                            En Turno
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-zinc-100 text-zinc-500 border border-zinc-200 shrink-0">
+                            Sin Registro
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <div className="rounded-xl bg-[#FAF9F5] py-1.5 px-2">
+                          <span className="block text-[10px] text-[#667085]">Entrada</span>
+                          <span className="text-[11px] font-bold text-[#101828] tabular-nums">
+                            {day.checkInTime || "—"}
+                          </span>
+                        </div>
+                        <div className="rounded-xl bg-[#FAF9F5] py-1.5 px-2">
+                          <span className="block text-[10px] text-[#667085]">Salida</span>
+                          <span className="text-[11px] font-bold text-[#101828] tabular-nums">
+                            {day.checkOutTime || "—"}
+                          </span>
+                        </div>
+                        <div className="rounded-xl bg-[#FAF9F5] py-1.5 px-2">
+                          <span className="block text-[10px] text-[#667085]">Duración</span>
+                          <span className="text-[11px] font-bold text-[#101828] tabular-nums">
+                            {day.durationMinutes > 0 ? day.durationFormatted : "0m"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] text-[#475467] pt-0.5">
+                        <span>
+                          Llamadas: <strong className="text-[#101828] tabular-nums">{day.callsMade}</strong>
+                        </span>
+                        <span>
+                          Mensajes: <strong className="text-[#101828] tabular-nums">{day.totalMessages}</strong>
+                          {day.totalMessages > 0 && (
+                            <span className="text-[10px] text-[#667085] ml-1">
+                              (WA {day.whatsappMessages} · IG {day.instagramMessages} · FB {day.messengerMessages} · SMS {day.smsMessages})
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Vista escritorio en tabla completa */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-xs text-left">
                     <thead className="bg-[#FAF9F5]/70 text-[#667085] text-[11px] border-b border-[#EAECF0]">
                       <tr>
