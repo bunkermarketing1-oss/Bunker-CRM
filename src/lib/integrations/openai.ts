@@ -123,6 +123,17 @@ async function createGeminiCompletion(input: ChatCompletionInput): Promise<ChatC
     return failure("No hay mensajes del usuario para responder.");
   }
 
+  const generationConfig: {
+    maxOutputTokens: number;
+    thinkingConfig?: { thinkingBudget: number };
+  } = { maxOutputTokens: input.maxOutputTokens };
+
+  // gemini-2.5-flash consume su propio cupo de maxOutputTokens en pensamiento si no se desactiva,
+  // lo que puede devolver respuestas vacías o agotar el timeout de 8 s de los webhooks.
+  if (/^gemini-2\.5-flash/i.test(input.model)) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
   const endpoint = `${GEMINI_API_BASE_URL}/${encodeURIComponent(input.model)}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
   try {
     const res = await fetch(endpoint, {
@@ -131,7 +142,7 @@ async function createGeminiCompletion(input: ChatCompletionInput): Promise<ChatC
       body: JSON.stringify({
         ...(systemParts.length > 0 ? { systemInstruction: { parts: [{ text: systemParts.join("\n\n") }] } } : {}),
         contents,
-        generationConfig: { maxOutputTokens: input.maxOutputTokens },
+        generationConfig,
       }),
       signal: AbortSignal.timeout(input.timeoutMs),
     });
