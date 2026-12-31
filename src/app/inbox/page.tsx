@@ -45,8 +45,14 @@ import { formatChatListTime } from "@/lib/chat-time";
 import { ACCOUNT_TYPE } from "@/lib/constants/integrations";
 import { ROUTES } from "@/lib/constants/routes";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
-import { findUnattendedChats } from "@/lib/unattended-chats";
+import { findUnattendedChats, formatWaitLabel } from "@/lib/unattended-chats";
 import { playAlarmClockSound } from "@/lib/alarm-sound";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
+import {
+  buildInboxUrl,
+  buildUnattendedChatsPushPayload,
+  showLocalDeviceNotification,
+} from "@/lib/push-payload";
 import { BrandPicker } from "@/components/inbox/BrandPicker";
 import { UnattendedChatsAlert } from "@/components/inbox/UnattendedChatsAlert";
 import { MessageContent } from "@/components/inbox/MessageMedia";
@@ -365,17 +371,13 @@ function UnifiedInboxPageContent() {
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Cronómetro en vivo (tick de 1 segundo)
+  // Cronómetro en vivo
   const [now, setNow] = useState<number>(Date.now());
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
-  const [hasNotificationPermission, setHasNotificationPermission] = useState<boolean>(false);
+  const pushNotifications = usePushNotifications();
+  const hasNotificationPermission =
+    pushNotifications.isSubscribed || pushNotifications.permission === "granted";
   const prevWaitingCountRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && "Notification" in window) {
-      setHasNotificationPermission(Notification.permission === "granted");
-    }
-  }, []);
 
   const hasWaitingChats = useMemo(() => conversations.some((c) => c.waitingForReply), [conversations]);
 
@@ -416,14 +418,14 @@ function UnifiedInboxPageContent() {
       if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
         const newest = waitingList[0];
         if (newest) {
-          try {
-            new Notification(`🚨 Nuevo mensaje en ${newest.accountName || "Bunker CRM"}`, {
-              body: `${newest.senderName}: ${newest.lastMessageText}`,
-              icon: newest.senderAvatar || undefined,
-            });
-          } catch {
-            // Silencioso
-          }
+          void showLocalDeviceNotification({
+            title: `Nuevo mensaje en ${newest.accountName || "Bunker App"}`,
+            body: `${newest.senderName}: ${newest.lastMessageText}`,
+            url: buildInboxUrl(newest.clientId),
+            tag: `bunker-msg-${newest.id}`,
+            icon: newest.senderAvatar || undefined,
+            badgeCount: waitingCount,
+          });
         }
       }
     }
@@ -435,19 +437,24 @@ function UnifiedInboxPageContent() {
     } else {
       document.title = "Bunker App";
     }
+
+    if (typeof navigator !== "undefined" && "setAppBadge" in navigator) {
+      const navBadge = navigator as Navigator & {
+        setAppBadge?: (count?: number) => Promise<void>;
+        clearAppBadge?: () => Promise<void>;
+      };
+      if (waitingCount > 0) {
+        navBadge.setAppBadge?.(waitingCount).catch(() => {});
+      } else {
+        navBadge.clearAppBadge?.().catch(() => {});
+      }
+    }
   }, [conversations, soundEnabled]);
 
   const handleRequestNotificationPermission = async () => {
-    if (typeof window !== "undefined" && "Notification" in window) {
-      try {
-        const perm = await Notification.requestPermission();
-        setHasNotificationPermission(perm === "granted");
-        if (perm === "granted" && soundEnabled) {
-          playNotificationSound();
-        }
-      } catch {
-        // Silencioso
-      }
+    const enabled = await pushNotifications.enablePush();
+    if (enabled && soundEnabled) {
+      playNotificationSound();
     }
   };
 
@@ -1031,7 +1038,20 @@ function UnifiedInboxPageContent() {
     if (!hasNewChat && !reminderDue) return;
     lastAlarmAtRef.current = now;
     if (soundEnabled) playAlarmClockSound();
-  }, [alertVisible, unattended, now, soundEnabled]);
+
+    // Además del relojito saltando en pantalla, dispara notificación nativa del dispositivo (móvil/escritorio).
+    const oldest = unattended[0];
+    if (oldest) {
+      const payload = buildUnattendedChatsPushPayload({
+        count: unattended.length,
+        oldestSenderName: oldest.senderName,
+        oldestWaitLabel: formatWaitLabel(oldest.waitingSeconds),
+        brandName: activeClientId !== "all" ? visibleClients[0]?.name ?? null : null,
+        clientId: activeClientId !== "all" ? activeClientId : null,
+      });
+      void showLocalDeviceNotification(payload);
+    }
+  }, [alertVisible, unattended, now, soundEnabled, activeClientId, visibleClients]);
 
   const openOldestUnattended = () => {
     if (unattended.length === 0) return;

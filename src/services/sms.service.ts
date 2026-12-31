@@ -6,6 +6,7 @@ import { humanizeTwilioError, mapTwilioStatus, sendTwilioSms } from "@/lib/integ
 import { isOptInMessage, isOptOutMessage, normalizeSmsKeyword } from "@/lib/integrations/twilio-webhook";
 import { firstNameOf, renderSmsTemplate } from "@/lib/automations/sms-template";
 import { replyOutOfHoursWithAi, type AiReplyOutcome } from "@/services/ai-reply.service";
+import { notifyIncomingMessagePush } from "@/services/push-notifications.service";
 import { planBulkRecipients, resolveReplyTarget, shouldApplyStatus, smsDedupKey, type ReplyTarget } from "@/lib/messaging/sms-rules";
 import { ACTIVITY_OUTCOME, ACTIVITY_TYPE } from "@/lib/constants/crm";
 import {
@@ -271,6 +272,20 @@ export async function recordInboundSms(sms: InboundSms): Promise<InboundSmsOutco
   if (optedOut) await recordOptOut(ctx);
   const isOptIn = !optedOut && isOptInMessage(sms.body);
   const optedIn = isOptIn ? await recordOptIn(ctx) : false;
+
+  if (target && !duplicate && !optedOut && !isOptIn) {
+    const leadRow = target.leadId
+      ? await prisma.lead.findUnique({ where: { id: target.leadId }, select: { name: true } }).catch(() => null)
+      : null;
+    await notifyIncomingMessagePush({
+      organizationId: target.organizationId,
+      clientId: target.clientId,
+      channel: MESSAGE_CHANNEL.SMS,
+      senderName: leadRow?.name || sms.from,
+      body: sms.body,
+      leadId: target.leadId,
+    }).catch(() => {});
+  }
 
   const aiReply = target ? await tryAiReply(sms, target, duplicate, optedOut || isOptIn) : null;
   return { matched: Boolean(target), duplicate, optedOut, optedIn, aiReply };

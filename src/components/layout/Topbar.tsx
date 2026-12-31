@@ -9,11 +9,13 @@ import { useTheme } from "@/context/ThemeContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { ROUTES } from "@/lib/constants/routes";
 import { AttendanceCheckInButton } from "@/components/layout/AttendanceCheckInButton";
+import { PushNotificationToggle } from "@/components/pwa/PushNotificationToggle";
 import { greetingKeyFor, initialsOf, type GreetingKey } from "@/lib/greeting";
 
 interface TopbarProps {
   onOpenMenu: () => void;
   onOpenSearch: () => void;
+  onOpenInstallGuide?: () => void;
 }
 
 function getBreadcrumbs(pathname: string) {
@@ -121,7 +123,7 @@ function getBreadcrumbs(pathname: string) {
   ];
 }
 
-export default function Topbar({ onOpenMenu, onOpenSearch }: TopbarProps) {
+export default function Topbar({ onOpenMenu, onOpenSearch, onOpenInstallGuide }: TopbarProps) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -234,6 +236,8 @@ export default function Topbar({ onOpenMenu, onOpenSearch }: TopbarProps) {
         >
           <Search className="w-4 h-4" />
         </button>
+
+        <PushNotificationToggle onOpenInstallGuide={onOpenInstallGuide} />
 
         <button
           type="button"

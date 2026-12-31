@@ -24,6 +24,7 @@ import {
 import { ACTIVITY_TYPE, LEAD_SOURCE, LEAD_STATUS } from "@/lib/constants/crm";
 import { assignLeadRoundRobin } from "@/services/round-robin.service";
 import { replyToInboundChannelMessageWithAi } from "@/services/ai-reply.service";
+import { notifyIncomingMessagePush } from "@/services/push-notifications.service";
 
 export interface WhatsAppCredentials {
   phoneNumberId: string;
@@ -533,6 +534,16 @@ export async function processWhatsAppWebhook(payload: Record<string, unknown>): 
             outcome: "completed",
           },
         });
+
+        // 6b. Notificación push nativa a celulares y navegadores suscritos de esta marca / organización
+        await notifyIncomingMessagePush({
+          organizationId,
+          clientId: effectiveClientId,
+          channel: MESSAGE_CHANNEL.WHATSAPP,
+          senderName: lead.name || senderName,
+          body: textBody,
+          leadId: lead.id,
+        }).catch(() => {});
 
         // 7. Asistente IA omnicanal: contesta solo si la marca lo activó y está fuera de horario o sin asesores en turno.
         if (effectiveClientId) {

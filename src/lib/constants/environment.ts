@@ -57,6 +57,18 @@ export const ENV_VARS: EnvVarSpec[] = [
     group: "messaging",
     required: false,
   },
+  {
+    name: "NEXT_PUBLIC_VAPID_PUBLIC_KEY",
+    description: "Clave pública VAPID para notificaciones Push nativas en iPhone PWA, Android y escritorio",
+    group: "messaging",
+    required: false,
+  },
+  {
+    name: "VAPID_PRIVATE_KEY",
+    description: "Clave privada VAPID para enviar notificaciones Push desde el servidor (solo servidor)",
+    group: "messaging",
+    required: false,
+  },
 ];
 
 /** Sin estas variables `sendTwilioSms` no puede enviar: Twilio se configura en el servidor, no desde la UI. */

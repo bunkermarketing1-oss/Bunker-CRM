@@ -32,6 +32,7 @@ model User {
   calls        Call[]
   appointments Appointment[]
   availabilityBlocks AvailabilityBlock[]
+  pushSubscriptions  PushSubscription[]
 }
 
 model Organization {
@@ -62,6 +63,7 @@ model Organization {
   aiAssistants      ClientAiAssistant[]
   appointments      Appointment[]
   availabilityBlocks AvailabilityBlock[]
+  pushSubscriptions  PushSubscription[]
 }
 
 model OrganizationMember {
@@ -114,6 +116,7 @@ model Client {
   calls             Call[]
   aiAssistant       ClientAiAssistant?
   appointments      Appointment[]
+  pushSubscriptions PushSubscription[]
   bookingSlug       String?           @unique
   bookingTitle      String?
   bookingNotice     String?
@@ -635,4 +638,27 @@ model Appointment {
   @@index([userId, scheduledAt])
   @@index([leadId])
   @@index([status])
+}
+
+// Suscripción Web Push (VAPID) de un dispositivo móvil o escritorio para recibir
+// notificaciones nativas en segundo plano al entrar mensajes o alertas de chats sin atender.
+model PushSubscription {
+  id             String       @id @default(uuid())
+  organizationId String
+  userId         String
+  clientId       String?
+  endpoint       String       @unique
+  p256dh         String
+  auth           String
+  userAgent      String?
+  lastNotifiedAt DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client         Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, clientId])
+  @@index([userId])
 }

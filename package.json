@@ -54,6 +54,7 @@
     "test:whatsapp-media-type": "node --experimental-strip-types --no-warnings --test tests/whatsapp-media-type.test.mjs",
     "test:ai-assistant": "node --experimental-strip-types --no-warnings --test tests/ai-assistant.test.mjs",
     "test:bunker-assistant": "node --experimental-strip-types --no-warnings --test tests/bunker-assistant.test.mjs",
+    "test:push": "node --experimental-strip-types --no-warnings --test tests/push-notifications.test.mjs",
     "postinstall": "prisma generate",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
@@ -74,6 +75,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.5.4",
+    "web-push": "4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -81,6 +83,7 @@
     "@types/node": "^20.17.0",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.1",
+    "@types/web-push": "3.6.4",
     "autoprefixer": "^10.4.20",
     "eslint": "8.57.1",
     "eslint-config-next": "14.2.35",

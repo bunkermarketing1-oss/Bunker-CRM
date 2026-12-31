@@ -27,6 +27,7 @@ import {
 } from "@/lib/meta-attachments";
 import { storeInboxMedia } from "@/services/inbox-media.service";
 import { replyToInboundChannelMessageWithAi } from "@/services/ai-reply.service";
+import { notifyIncomingMessagePush } from "@/services/push-notifications.service";
 
 const META_MEDIA_DOWNLOAD_TIMEOUT_MS = 10_000;
 const META_MEDIA_MAX_BYTES = 20 * 1024 * 1024; // 20 MB
@@ -378,6 +379,18 @@ async function handleSingleMessagingItem(
       status: isEcho ? MESSAGE_STATUS.SENT : MESSAGE_STATUS.DELIVERED,
     },
   });
+
+  // 2b. Notificación push nativa a celulares y navegadores suscritos (solo mensajes entrantes reales)
+  if (!isEcho) {
+    await notifyIncomingMessagePush({
+      organizationId: connectedAccount.organizationId,
+      clientId: effectiveClientId,
+      channel,
+      senderName: lead?.name || leadExternalId,
+      body: bodyText,
+      leadId: lead?.id || null,
+    }).catch(() => {});
+  }
 
   // 3. Asistente IA omnicanal (solo para mensajes entrantes en tiempo real, nunca ecos ni sincronizaciones)
   if (
