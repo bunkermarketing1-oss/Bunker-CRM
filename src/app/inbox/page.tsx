@@ -377,10 +377,31 @@ function UnifiedInboxPageContent() {
     }
   }, []);
 
+  const hasWaitingChats = useMemo(() => conversations.some((c) => c.waitingForReply), [conversations]);
+
+  // Refresca los relojes relativos y SLA solo con la pestaña visible (cada 5 s si hay chats esperando,
+  // cada 30 s en reposo): evita re-renderizar toda la bandeja 60 veces por minuto y ahorra batería en móvil.
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+    const tickMs = hasWaitingChats ? 5_000 : 30_000;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const stop = () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+    };
+    const start = () => {
+      stop();
+      setNow(Date.now());
+      timer = setInterval(() => setNow(Date.now()), tickMs);
+    };
+    const onVisibility = () => (document.hidden ? stop() : start());
+
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [hasWaitingChats]);
 
   // Alerta sonora y actualización dinámica del título de pestaña al llegar mensajes nuevos
   useEffect(() => {

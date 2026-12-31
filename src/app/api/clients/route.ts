@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAdmin } from "@/lib/auth";
 import { CLIENT_STATUSES, parseAmount } from "@/lib/validation-helpers";
@@ -13,13 +14,14 @@ export async function GET(req: NextRequest) {
     if (errorResponse) return errorResponse;
 
     const { searchParams } = new URL(req.url);
+    const summary = searchParams.get("summary") === "1";
     const search = searchParams.get("search") || "";
     const status = searchParams.get("status");
     const industry = searchParams.get("industry");
     const ownerId = searchParams.get("ownerId");
     const sort = searchParams.get("sort") || "newest";
 
-    const where: any = {
+    const where: Prisma.ClientWhereInput = {
       organizationId: user!.organizationId,
       isDeleted: false,
     };
@@ -30,6 +32,16 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ success: true, clients: [] });
       }
       where.id = user!.clientId;
+    }
+
+    // Modo ligero para selectores de marca (Sidebar, menú móvil, filtros): 1 sola consulta sin joins.
+    if (summary && !search.trim() && (!status || status === "all") && (!industry || industry === "all") && (!ownerId || ownerId === "all")) {
+      const clients = await prisma.client.findMany({
+        where,
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, logoUrl: true },
+      });
+      return NextResponse.json({ success: true, clients });
     }
 
     if (status && status !== "all") {

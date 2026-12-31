@@ -51,19 +51,37 @@ export function useAttendance() {
     fetchStatus();
   }, [fetchStatus]);
 
-  // Contador de tiempo en vivo mientras esté en turno (checked in)
+  // Contador de tiempo en vivo mientras esté en turno y con la pestaña visible (ahorra batería en móvil)
   useEffect(() => {
     if (!state.isCheckedIn || !state.checkedInAt) {
       setElapsedSeconds(0);
       return;
     }
 
-    const interval = setInterval(() => {
-      const diff = Math.max(0, Math.floor((Date.now() - new Date(state.checkedInAt!).getTime()) / 1000));
-      setElapsedSeconds(diff);
-    }, 1000);
+    const startMs = new Date(state.checkedInAt).getTime();
+    const syncClock = () => {
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
+    };
 
-    return () => clearInterval(interval);
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const stop = () => {
+      if (interval) clearInterval(interval);
+      interval = null;
+    };
+    const start = () => {
+      stop();
+      syncClock();
+      interval = setInterval(syncClock, 1000);
+    };
+    const onVisibility = () => (document.hidden ? stop() : start());
+
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [state.isCheckedIn, state.checkedInAt]);
 
   const checkIn = useCallback(async () => {

@@ -1,6 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  // Tree-shaking automático de íconos Lucide para compilaciones más rápidas y bundles cliente más ligeros.
+  experimental: {
+    optimizePackageImports: ["lucide-react"],
+  },
   // Momento en que se construyó esta versión: /api/health lo devuelve para saber qué despliegue está en línea.
   env: {
     BUILD_TIME: new Date().toISOString(),

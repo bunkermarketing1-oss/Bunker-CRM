@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAdmin } from "@/lib/auth";
 import { createLeadSchema, updateLeadSchema } from "@/lib/validations/lead";
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
     const clientId = searchParams.get("clientId");
     const hasPhone = searchParams.get("hasPhone");
 
-    const where: any = {
+    const where: Prisma.LeadWhereInput = {
       organizationId: user!.organizationId,
       isDeleted: false,
     };
@@ -80,10 +81,54 @@ export async function GET(req: NextRequest) {
       ];
     }
 
+    // Para selectores de llamadas y SMS (?hasPhone=true) solo se envían los campos mínimos para reducir egresos.
+    if (hasPhone === "true") {
+      const leads = await prisma.lead.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          name: true,
+          companyName: true,
+          phone: true,
+          normalizedPhone: true,
+          source: true,
+          status: true,
+          clientId: true,
+          client: { select: { id: true, name: true } },
+        },
+      });
+      return NextResponse.json({ success: true, leads });
+    }
+
     const leads = await prisma.lead.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        avatarUrl: true,
+        companyName: true,
+        email: true,
+        phone: true,
+        normalizedPhone: true,
+        source: true,
+        campaign: true,
+        externalLeadId: true,
+        externalFormId: true,
+        externalAdId: true,
+        externalCampaignId: true,
+        status: true,
+        qualification: true,
+        aiSummary: true,
+        estimatedValue: true,
+        notes: true,
+        smsConsent: true,
+        smsConsentAt: true,
+        smsConsentSource: true,
+        createdAt: true,
+        ownerId: true,
+        clientId: true,
         owner: { select: { id: true, name: true, email: true, role: true } },
         client: { select: { id: true, name: true } },
       },

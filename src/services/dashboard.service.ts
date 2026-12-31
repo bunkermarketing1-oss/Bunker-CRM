@@ -105,6 +105,8 @@ export async function getDashboard(scope: TenantScope): Promise<DashboardData> {
       })
     : Promise.resolve(undefined);
 
+  const isBrandView = Boolean(scope.clientId);
+
   const [
     totalLeads,
     leadsThisWeek,
@@ -122,7 +124,7 @@ export async function getDashboard(scope: TenantScope): Promise<DashboardData> {
   ] = await Promise.all([
     prisma.lead.count({ where: leadWhere }),
     prisma.lead.count({ where: { ...leadWhere, createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS) } } }),
-    scope.clientId
+    isBrandView
       ? Promise.resolve(null)
       : prisma.client.count({ where: { organizationId: scope.organizationId, isDeleted: false, status: CLIENT_STATUS.ACTIVE } }),
     prisma.opportunity.groupBy({
@@ -131,52 +133,64 @@ export async function getDashboard(scope: TenantScope): Promise<DashboardData> {
       _count: { _all: true },
       _sum: { value: true },
     }),
-    prisma.opportunity.findMany({
-      where: { ...opportunityWhere, status: OPPORTUNITY_STATUS.OPEN },
-      select: { stageId: true, value: true },
-    }),
-    prisma.pipelineStage.findMany({
-      where: { organizationId: scope.organizationId },
-      select: { id: true, name: true, color: true },
-      orderBy: { order: "asc" },
-    }),
-    prisma.task.count({ where: pendingTaskWhere }),
-    prisma.task.count({ where: { ...pendingTaskWhere, dueDate: { lt: now } } }),
-    prisma.task.findMany({
-      where: pendingTaskWhere,
-      // Primero lo que vence antes; las tareas sin fecha van al final.
-      orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
-      take: UPCOMING_TASKS,
-      select: {
-        id: true,
-        title: true,
-        priority: true,
-        dueDate: true,
-        lead: { select: { name: true } },
-        client: { select: { name: true } },
-      },
-    }),
-    prisma.activity.findMany({
-      where: relatedToTenant(scope),
-      orderBy: { performedAt: "desc" },
-      take: RECENT_ACTIVITIES,
-      select: {
-        id: true,
-        type: true,
-        title: true,
-        performedAt: true,
-        user: { select: { name: true } },
-        lead: { select: { name: true } },
-        client: { select: { name: true } },
-      },
-    }),
-    prisma.lead.findMany({
-      where: leadWhere,
-      orderBy: { createdAt: "desc" },
-      take: RECENT_LEADS,
-      select: { id: true, name: true, companyName: true, email: true, phone: true, avatarUrl: true, source: true, status: true, createdAt: true },
-    }),
-    scope.clientId
+    // En la vista general de agencia no se dibuja el desglose por etapa ni las listas detalladas:
+    // ahorrar estas 6 consultas reduce a menos de la mitad la presión sobre el pool de conexiones.
+    isBrandView
+      ? prisma.opportunity.findMany({
+          where: { ...opportunityWhere, status: OPPORTUNITY_STATUS.OPEN },
+          select: { stageId: true, value: true },
+        })
+      : Promise.resolve([]),
+    isBrandView
+      ? prisma.pipelineStage.findMany({
+          where: { organizationId: scope.organizationId },
+          select: { id: true, name: true, color: true },
+          orderBy: { order: "asc" },
+        })
+      : Promise.resolve([]),
+    isBrandView ? prisma.task.count({ where: pendingTaskWhere }) : Promise.resolve(0),
+    isBrandView ? prisma.task.count({ where: { ...pendingTaskWhere, dueDate: { lt: now } } }) : Promise.resolve(0),
+    isBrandView
+      ? prisma.task.findMany({
+          where: pendingTaskWhere,
+          // Primero lo que vence antes; las tareas sin fecha van al final.
+          orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+          take: UPCOMING_TASKS,
+          select: {
+            id: true,
+            title: true,
+            priority: true,
+            dueDate: true,
+            lead: { select: { name: true } },
+            client: { select: { name: true } },
+          },
+        })
+      : Promise.resolve([]),
+    isBrandView
+      ? prisma.activity.findMany({
+          where: relatedToTenant(scope),
+          orderBy: { performedAt: "desc" },
+          take: RECENT_ACTIVITIES,
+          select: {
+            id: true,
+            type: true,
+            title: true,
+            performedAt: true,
+            user: { select: { name: true } },
+            lead: { select: { name: true } },
+            client: { select: { name: true } },
+          },
+        })
+      : Promise.resolve([]),
+    isBrandView
+      ? prisma.lead.findMany({
+          where: leadWhere,
+          orderBy: { createdAt: "desc" },
+          take: RECENT_LEADS,
+          select: { id: true, name: true, companyName: true, email: true, phone: true, avatarUrl: true, source: true, status: true, createdAt: true },
+        })
+      : Promise.resolve([]),
+    isBrandView
       ? prisma.connectedAccount
           .findMany({
             where: { organizationId: scope.organizationId, clientId: scope.clientId },
@@ -192,15 +206,12 @@ export async function getDashboard(scope: TenantScope): Promise<DashboardData> {
               lastSyncAt: a.lastSyncAt?.toISOString() ?? null,
             }))
           )
-      : prisma.integration.findMany({
-          where: { organizationId: scope.organizationId },
-          select: { id: true, provider: true, name: true, status: true, lastSyncAt: true },
-          orderBy: { name: "asc" },
-        }),
+      : Promise.resolve([]),
     clientCardsPromise,
   ]);
 
   const byStatus = (status: string) => dealsByStatus.find((row) => row.status === status);
+  const open = byStatus(OPPORTUNITY_STATUS.OPEN);
   const won = byStatus(OPPORTUNITY_STATUS.WON);
   const lost = byStatus(OPPORTUNITY_STATUS.LOST);
   const wonCount = won?._count._all ?? 0;
@@ -211,8 +222,8 @@ export async function getDashboard(scope: TenantScope): Promise<DashboardData> {
       totalLeads,
       leadsThisWeek,
       activeClients,
-      openDealsCount: openDeals.length,
-      openPipelineValue: openDeals.reduce((sum, deal) => sum + deal.value, 0),
+      openDealsCount: open?._count._all ?? openDeals.length,
+      openPipelineValue: open?._sum.value ?? openDeals.reduce((sum, deal) => sum + deal.value, 0),
       wonDealsCount: wonCount,
       wonRevenue: won?._sum.value ?? 0,
       winRate: percentage(wonCount, wonCount + lostCount),
