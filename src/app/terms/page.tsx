@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, FileText } from "lucide-react";
@@ -224,7 +224,16 @@ const COPY: Record<Language, { back: string; title: string; subtitle: string; up
 };
 
 export default function TermsPage() {
-  const [lang, setLang] = useState<Language>("es");
+  // Por defecto en inglés para revisores de cumplimiento de EE.UU. (Twilio/TCR); cambia a español si el navegador está en español.
+  const [lang, setLang] = useState<Language>("en");
+
+  useEffect(() => {
+    const navLang = navigator.language?.toLowerCase() || "";
+    if (navLang.startsWith("es")) {
+      setLang("es");
+    }
+  }, []);
+
   const copy = COPY[lang];
 
   return (

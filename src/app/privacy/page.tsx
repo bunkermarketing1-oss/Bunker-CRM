@@ -1,12 +1,20 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Shield, Lock, FileText, Database, UserCheck, Mail, ArrowLeft, Globe } from "lucide-react";
 
 export default function PrivacyPolicyPage() {
-  const [lang, setLang] = useState<"es" | "en">("es");
+  // Por defecto en inglés para revisores de cumplimiento de EE.UU. (Twilio/TCR); cambia a español si el navegador está en español.
+  const [lang, setLang] = useState<"es" | "en">("en");
+
+  useEffect(() => {
+    const navLang = navigator.language?.toLowerCase() || "";
+    if (navLang.startsWith("es")) {
+      setLang("es");
+    }
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#ECEEF2] dark:bg-[#0C0D12] text-[#121417] dark:text-white py-10 px-4 sm:px-6 lg:px-8 transition-colors">
