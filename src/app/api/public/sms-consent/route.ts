@@ -4,6 +4,10 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { validateAndNormalizePhone } from "@/lib/phone";
 import { LEAD_STATUS } from "@/lib/constants/crm";
+import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
+
+const SMS_CONSENT_WINDOW_MS = 10 * 60 * 1000;
+const SMS_CONSENT_MAX_PER_IP = 8;
 
 const publicSmsConsentSchema = z.object({
   name: z.string().trim().min(2, "El nombre debe tener al menos 2 caracteres."),
@@ -19,6 +23,18 @@ const publicSmsConsentSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const rl = consumeRateLimit(
+      `public:sms-consent:${getClientIp(req.headers)}`,
+      SMS_CONSENT_MAX_PER_IP,
+      SMS_CONSENT_WINDOW_MS
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Demasiados envíos seguidos. Intenta nuevamente en unos minutos." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const rawBody = await req.json().catch(() => ({}));
     const parsed = publicSmsConsentSchema.safeParse(rawBody);
 

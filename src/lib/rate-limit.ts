@@ -1,23 +1,34 @@
 /**
- * Minimal in-memory fixed-window rate limiter.
+ * Limitador de tasa en memoria con ventana fija y cota máxima de entradas para evitar abuso de memoria.
  *
- * NOTE: state lives in the Node.js process. It is effective for a single Dokploy container;
- * if the app is scaled horizontally, replace the store with a shared one (Redis/Upstash).
+ * NOTA: el estado vive en el proceso Node.js (efectivo para una instancia Dokploy; si se escala
+ * horizontalmente a múltiples réplicas, sustituir el almacén por Redis/Upstash).
  */
 interface Bucket {
   count: number;
   resetAt: number;
 }
 
+const MAX_BUCKETS = 10_000;
 const buckets = new Map<string, Bucket>();
 let lastSweep = 0;
 
 function sweep(now: number) {
-  if (now - lastSweep < 60_000) return;
+  if (now - lastSweep < 60_000 && buckets.size < MAX_BUCKETS) return;
   lastSweep = now;
   buckets.forEach((bucket, key) => {
     if (bucket.resetAt <= now) buckets.delete(key);
   });
+  // Si bajo un ataque DDoS siguen sobrando entradas vigentes, descarta las más antiguas.
+  if (buckets.size >= MAX_BUCKETS) {
+    const excess = buckets.size - Math.floor(MAX_BUCKETS * 0.8);
+    let removed = 0;
+    for (const key of Array.from(buckets.keys())) {
+      buckets.delete(key);
+      removed += 1;
+      if (removed >= excess) break;
+    }
+  }
 }
 
 export interface RateLimitResult {
@@ -25,7 +36,7 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
-/** Returns whether the key is still under the limit WITHOUT consuming an attempt. */
+/** Consulta si la clave sigue bajo el límite SIN consumir un intento (útil para login: solo cuenta fallos). */
 export function peekRateLimit(key: string, limit: number): RateLimitResult {
   const now = Date.now();
   sweep(now);
@@ -37,9 +48,10 @@ export function peekRateLimit(key: string, limit: number): RateLimitResult {
   };
 }
 
-/** Registers one attempt (e.g. a failed login) for the key. */
+/** Registra un intento (ej. un login fallido) para la clave. */
 export function registerAttempt(key: string, windowMs: number) {
   const now = Date.now();
+  sweep(now);
   const bucket = buckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     buckets.set(key, { count: 1, resetAt: now + windowMs });
@@ -48,13 +60,24 @@ export function registerAttempt(key: string, windowMs: number) {
   }
 }
 
+/**
+ * Comprueba y consume 1 intento de forma atómica en memoria (ideal para formularios públicos,
+ * subidas de archivos y endpoints de IA).
+ */
+export function consumeRateLimit(key: string, limit: number, windowMs: number): RateLimitResult {
+  const check = peekRateLimit(key, limit);
+  if (!check.allowed) return check;
+  registerAttempt(key, windowMs);
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
 export function resetRateLimit(key: string) {
   buckets.delete(key);
 }
 
 /**
- * Client IP as seen by the trusted reverse proxy. The LAST entry of X-Forwarded-For is the
- * one appended by our own proxy (Traefik/Dokploy); earlier entries are client-controlled.
+ * IP real del cliente detrás del proxy inverso (Traefik/Dokploy): el ÚLTIMO valor de
+ * X-Forwarded-For es el añadido por el proxy confiable; los anteriores los puede falsificar el cliente.
  */
 export function getClientIp(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for");

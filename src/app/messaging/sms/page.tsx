@@ -56,6 +56,8 @@ function SmsMessagingPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const paramClientId = searchParams.get("clientId");
+  const paramRecipient = searchParams.get("recipient") || searchParams.get("phone");
+  const paramLeadId = searchParams.get("leadId");
   const isAdmin = user?.role === "ADMIN" && !user?.isClientUser;
   const clients = useClientOptions();
   const activeClientId = useActiveClientId();
@@ -81,17 +83,45 @@ function SmsMessagingPageContent() {
         setSelectedClientId(paramClientId);
       }
     }
-    setSelectedLeadId("");
-    setPhone("");
-  }, [paramClientId, activeClientId]);
+    if (!paramRecipient && !paramLeadId) {
+      setSelectedLeadId("");
+      setPhone("");
+    }
+  }, [paramClientId, activeClientId, paramRecipient, paramLeadId]);
   const targetLeadClient = user?.isClientUser ? user.clientId : selectedClientId || "all";
   const leads = useCallableLeads(targetLeadClient);
-  const [selectedLeadId, setSelectedLeadId] = useState<string>("");
-  const [phone, setPhone] = useState("");
+  const [selectedLeadId, setSelectedLeadId] = useState<string>(paramLeadId || "");
+  const [phone, setPhone] = useState(paramRecipient || "");
   const [messageText, setMessageText] = useState("");
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
+
+  // Preseleccionar prospecto/teléfono cuando se llega desde Inbox u otra pantalla (?recipient= / ?leadId=)
+  useEffect(() => {
+    if (paramLeadId) {
+      const matchById = leads.find((l) => l.id === paramLeadId);
+      if (matchById) {
+        setSelectedLeadId(matchById.id);
+        setPhone(matchById.phone);
+        return;
+      }
+    }
+    if (paramRecipient) {
+      setPhone(paramRecipient);
+      const targetDigits = paramRecipient.replace(/\D/g, "");
+      if (targetDigits.length >= 7) {
+        const matchByPhone = leads.find((l) => {
+          const leadDigits = l.phone.replace(/\D/g, "");
+          return leadDigits.endsWith(targetDigits.slice(-8)) || targetDigits.endsWith(leadDigits.slice(-8));
+        });
+        if (matchByPhone) {
+          setSelectedLeadId(matchByPhone.id);
+          setPhone(matchByPhone.phone);
+        }
+      }
+    }
+  }, [paramLeadId, paramRecipient, leads]);
 
   // Cargar historial de SMS
   const fetchHistory = useCallback(async () => {

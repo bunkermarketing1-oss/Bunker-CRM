@@ -2,10 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { getAiConfig } from "@/lib/integrations/openai";
 import { publicErrorMessage } from "@/lib/public-error";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import { bunkerAssistantChatSchema } from "@/lib/validations/bunker-assistant";
 import { runBunkerAssistantChat } from "@/services/bunker-assistant.service";
 
 export const dynamic = "force-dynamic";
+
+const AI_CHAT_WINDOW_MS = 5 * 60 * 1000;
+const AI_CHAT_MAX_PER_USER = 30;
 
 /** Estado del motor de IA configurado en el servidor (sin exponer llaves). */
 export async function GET(req: NextRequest) {
@@ -26,6 +30,14 @@ export async function POST(req: NextRequest) {
   try {
     const { user, errorResponse } = await requireAuth(req);
     if (errorResponse) return errorResponse;
+
+    const rl = consumeRateLimit(`ai:chat:${user!.id}`, AI_CHAT_MAX_PER_USER, AI_CHAT_WINDOW_MS);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Has hecho muchas consultas seguidas a Bunker Assistant. Espera un minuto." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
 
     const rawBody = await req.json().catch(() => null);
     const parsed = bunkerAssistantChatSchema.safeParse(rawBody);

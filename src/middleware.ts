@@ -37,7 +37,15 @@ function isTokenValid(token: string): boolean {
   }
 }
 
-function getJwtPayload(token: string): any {
+interface JwtPayloadLike {
+  exp?: number;
+  user_metadata?: {
+    role?: string;
+    clientId?: string | null;
+  };
+}
+
+function getJwtPayload(token: string): JwtPayloadLike | null {
   try {
     const parts = token.split(".");
     if (parts.length !== 3) return null;
@@ -49,7 +57,8 @@ function getJwtPayload(token: string): any {
         .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
         .join("")
     );
-    return JSON.parse(jsonPayload);
+    const parsed: unknown = JSON.parse(jsonPayload);
+    return typeof parsed === "object" && parsed !== null ? (parsed as JwtPayloadLike) : null;
   } catch {
     return null;
   }
@@ -104,10 +113,11 @@ export function middleware(request: NextRequest) {
 
   // 3. Handle login page access
   if (pathname === "/login") {
-    // Si se solicita relogin explícito o viene de sesión expirada, limpiar cookie y permitir login
+    // Si se solicita relogin explícito o viene de sesión expirada, limpiar cookies y permitir login
     if (request.nextUrl.searchParams.has("relogin") || request.nextUrl.searchParams.has("logout")) {
       const response = NextResponse.next();
       response.cookies.delete(AUTH_COOKIE_NAME);
+      response.cookies.delete(SESSION_MARKER_COOKIE_NAME);
       return response;
     }
     if (isAuthenticated) {
@@ -132,7 +142,7 @@ export function middleware(request: NextRequest) {
   if (isProtectedPath) {
     if (!isAuthenticated) {
       const loginUrl = new URL("/login", request.url);
-      if (pathname !== "/dashboard") {
+      if (pathname !== "/dashboard" && pathname.startsWith("/") && !pathname.startsWith("//")) {
         loginUrl.searchParams.set("callbackUrl", pathname);
       }
       return NextResponse.redirect(loginUrl);

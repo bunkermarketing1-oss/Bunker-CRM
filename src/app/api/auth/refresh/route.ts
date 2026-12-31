@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { prisma } from "@/lib/prisma";
 import {
   AUTH_COOKIE_NAME,
   AUTH_COOKIE_MAX_AGE,
@@ -8,8 +9,12 @@ import {
   REFRESH_COOKIE_PATH,
 } from "@/lib/auth";
 import { SESSION_MARKER_COOKIE_NAME, SESSION_MARKER_MAX_AGE } from "@/lib/constants/auth";
+import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+const REFRESH_WINDOW_MS = 15 * 60 * 1000;
+const REFRESH_MAX_PER_IP = 40;
 
 /**
  * POST /api/auth/refresh
@@ -34,8 +39,28 @@ export async function POST(req: NextRequest) {
 
   if (!refreshToken) return reject();
 
+  const rl = consumeRateLimit(`refresh:ip:${getClientIp(req.headers)}`, REFRESH_MAX_PER_IP, REFRESH_WINDOW_MS);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { success: false, error: "Demasiadas solicitudes de renovación de sesión." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
   const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
-  if (error || !data.session) return reject();
+  if (error || !data.session || !data.user) return reject();
+
+  // Seguridad: si un administrador desactivó al usuario, no se le renueva la sesión aunque tenga refresh token.
+  const dbUser = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { supabaseAuthId: data.user.id },
+        ...(data.user.email ? [{ email: data.user.email.toLowerCase() }] : []),
+      ],
+    },
+    select: { isActive: true },
+  });
+  if (!dbUser || !dbUser.isActive) return reject();
 
   const response = NextResponse.json({ success: true });
   const tokenLifetime =

@@ -2,18 +2,33 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { transcribeAudio } from "@/lib/integrations/openai";
 import { publicErrorMessage } from "@/lib/public-error";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB
+const AI_TRANSCRIBE_WINDOW_MS = 5 * 60 * 1000;
+const AI_TRANSCRIBE_MAX_PER_USER = 20;
 
 /**
  * Transcribe una nota de voz dictada a Bunker Assistant (respaldo para navegadores sin Web Speech API).
  */
 export async function POST(req: NextRequest) {
   try {
-    const { errorResponse } = await requireAuth(req);
+    const { user, errorResponse } = await requireAuth(req);
     if (errorResponse) return errorResponse;
+
+    const rl = consumeRateLimit(
+      `ai:transcribe:${user!.id}`,
+      AI_TRANSCRIBE_MAX_PER_USER,
+      AI_TRANSCRIBE_WINDOW_MS
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Demasiadas notas de voz en poco tiempo. Espera un minuto." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
 
     const formData = await req.formData().catch(() => null);
     const file = formData?.get("audio");

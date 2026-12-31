@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
     }
 
     return response;
-  } catch (err: any) {
+  } catch (err) {
     console.error("Error en POST /api/auth/login:", err);
     return NextResponse.json(
       { success: false, error: "Error interno al procesar el inicio de sesión." },

@@ -20,13 +20,36 @@ const nextConfig = {
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
-      // El micrófono lo usan las notas de voz y las llamadas; el resto de sensores no hacen falta.
+      { key: "X-DNS-Prefetch-Control", value: "off" },
+      { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
+      // Permite popups de OAuth (Meta/Facebook) manteniendo aislamiento frente a sitios externos.
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+      // El micrófono lo usan las notas de voz, Bunker Assistant y las llamadas; el resto de sensores se bloquea.
       { key: "Permissions-Policy", value: "microphone=(self), camera=(), geolocation=(), payment=()" },
     ];
     return [
       // Nadie puede incrustar el CRM en otra página (clickjacking), salvo el enlace público de reservas de citas.
-      { source: "/((?!citas).*)", headers: [...baseSecurityHeaders, { key: "X-Frame-Options", value: "DENY" }] },
-      { source: "/citas/:path*", headers: baseSecurityHeaders },
+      {
+        source: "/((?!citas).*)",
+        headers: [
+          ...baseSecurityHeaders,
+          { key: "X-Frame-Options", value: "DENY" },
+          {
+            key: "Content-Security-Policy",
+            value: "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'",
+          },
+        ],
+      },
+      {
+        source: "/citas/:path*",
+        headers: [
+          ...baseSecurityHeaders,
+          {
+            key: "Content-Security-Policy",
+            value: "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'self' https:",
+          },
+        ],
+      },
     ];
   },
   eslint: {

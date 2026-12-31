@@ -10,7 +10,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { ROUTES } from "@/lib/constants/routes";
 import { AttendanceCheckInButton } from "@/components/layout/AttendanceCheckInButton";
 import { PushNotificationToggle } from "@/components/pwa/PushNotificationToggle";
-import { greetingKeyFor, initialsOf, type GreetingKey } from "@/lib/greeting";
+import { initialsOf } from "@/lib/greeting";
 
 interface TopbarProps {
   onOpenMenu: () => void;
@@ -129,13 +129,10 @@ export default function Topbar({ onOpenMenu, onOpenSearch, onOpenInstallGuide }:
   const { theme, toggleTheme } = useTheme();
   const { language, toggleLanguage, t } = useLanguage();
   const [showUserMenu, setShowUserMenu] = useState(false);
-  // La hora depende del navegador: se calcula tras montar para no romper la hidratación.
-  const [greetingKey, setGreetingKey] = useState<GreetingKey | null>(null);
   const [isMac, setIsMac] = useState(true);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setGreetingKey(greetingKeyFor(new Date()));
     setIsMac(/Mac|iPhone|iPad/.test(navigator.platform));
   }, []);
 

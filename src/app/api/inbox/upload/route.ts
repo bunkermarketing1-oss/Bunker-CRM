@@ -4,15 +4,41 @@ import { getSupabaseAdmin } from "@/lib/supabase";
 import { randomUUID } from "crypto";
 import { INBOX_MEDIA_BUCKET } from "@/lib/constants/storage";
 import { publicErrorMessage } from "@/lib/public-error";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-// Extensiones ejecutables o de riesgo bloqueadas por seguridad
-const DISALLOWED_EXTENSIONS = new Set([
-  "exe", "bat", "cmd", "sh", "msi", "dll", "scr", "vbs", "ps1", "com", "jar", "apk"
-]);
+/**
+ * Lista blanca estricta de formatos permitidos (bloquea ejecutables y tipos con XSS almacenado como SVG/HTML/XML/JS).
+ */
+const SAFE_MIME_BY_EXT: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  heic: "image/heic",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "audio/webm",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  csv: "text/csv",
+  txt: "text/plain",
+};
 
 const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
+const UPLOAD_WINDOW_MS = 10 * 60 * 1000;
+const UPLOAD_MAX_PER_WINDOW = 30;
 
 const STORAGE_STATUS = { UNAUTHORIZED: 401, FORBIDDEN: 403, NOT_FOUND: 404, PAYLOAD_TOO_LARGE: 413 } as const;
 
@@ -40,6 +66,14 @@ export async function POST(req: NextRequest) {
     const { user, errorResponse } = await requireAuth(req);
     if (errorResponse) return errorResponse;
 
+    const rl = consumeRateLimit(`upload:${user!.id}`, UPLOAD_MAX_PER_WINDOW, UPLOAD_WINDOW_MS);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Has subido demasiados archivos seguidos. Espera unos minutos." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const formData = await req.formData().catch(() => null);
     if (!formData) {
       return NextResponse.json(
@@ -58,30 +92,33 @@ export async function POST(req: NextRequest) {
 
     const rawExt = file.name.split(".").pop()?.toLowerCase() || "";
     const cleanExt = rawExt.replace(/[^a-z0-9]/g, "").slice(0, 8);
+    const safeMime = SAFE_MIME_BY_EXT[cleanExt];
 
-    if (DISALLOWED_EXTENSIONS.has(cleanExt)) {
+    if (!safeMime) {
       return NextResponse.json(
         {
           success: false,
-          error: "Por razones de seguridad, no se permiten archivos ejecutables o programas.",
+          error:
+            "Formato de archivo no permitido por seguridad. Usa imágenes (JPG, PNG, WEBP, GIF), audio/video (MP3, MP4, M4A, WEBM) o documentos (PDF, Word, Excel, PowerPoint, CSV, TXT).",
         },
         { status: 400 }
       );
     }
 
-    if (file.size > MAX_FILE_SIZE_BYTES) {
+    if (file.size === 0 || file.size > MAX_FILE_SIZE_BYTES) {
       return NextResponse.json(
-        { success: false, error: "El archivo supera el tamaño máximo permitido de 25 MB." },
+        { success: false, error: "El archivo está vacío o supera el tamaño máximo permitido de 25 MB." },
         { status: 400 }
       );
     }
 
     const supabaseAdmin = getSupabaseAdmin();
     const buffer = Buffer.from(await file.arrayBuffer());
-    const ext = cleanExt ? `.${cleanExt}` : "";
+    const ext = `.${cleanExt}`;
     const fileName = `${user!.organizationId}/${Date.now()}_${randomUUID().slice(0, 8)}${ext}`;
 
-    const contentType = file.type || "application/octet-stream";
+    // Para webm respetamos video/webm vs audio/webm; para el resto imponemos el MIME seguro de la lista blanca.
+    const contentType = cleanExt === "webm" && file.type.startsWith("video/") ? "video/webm" : safeMime;
 
     const { error: uploadError } = await supabaseAdmin.storage
       .from(INBOX_MEDIA_BUCKET)

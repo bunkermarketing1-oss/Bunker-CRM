@@ -363,6 +363,7 @@ function UnifiedInboxPageContent() {
   // Respuestas
   const [replyText, setReplyText] = useState("");
   const [sending, setSending] = useState(false);
+  const [suggestingReply, setSuggestingReply] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [attachedFile, setAttachedFile] = useState<AttachedFile | null>(null);
@@ -1052,6 +1053,44 @@ function UnifiedInboxPageContent() {
       void showLocalDeviceNotification(payload);
     }
   }, [alertVisible, unattended, now, soundEnabled, activeClientId, visibleClients]);
+
+  const handleSuggestReply = async () => {
+    if (!activeConversation || suggestingReply) return;
+    const recent = activeConversation.messages
+      .slice(-8)
+      .map((m) => ({
+        direction: m.direction === "outbound" ? ("outbound" as const) : ("inbound" as const),
+        body: (m.body || "").slice(0, 900),
+      }))
+      .filter((m) => m.body.trim().length > 0);
+    if (recent.length === 0) return;
+
+    setSuggestingReply(true);
+    setErrorMessage(null);
+    try {
+      const res = await fetch("/api/inbox/suggest-reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: activeConversation.clientId || (activeClientId !== "all" ? activeClientId : null),
+          senderName: activeConversation.senderName,
+          channel: activeConversation.channel,
+          messages: recent,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success || !json.suggestion) {
+        setErrorMessage(json.error || "No se pudo redactar la sugerencia en este momento.");
+        return;
+      }
+      setReplyText(json.suggestion);
+      setShowMobileQuickReplies(false);
+    } catch {
+      setErrorMessage("Error de conexión al pedir una sugerencia de respuesta.");
+    } finally {
+      setSuggestingReply(false);
+    }
+  };
 
   const openOldestUnattended = () => {
     if (unattended.length === 0) return;
@@ -1975,15 +2014,26 @@ function UnifiedInboxPageContent() {
 
                 <div className="hidden lg:block text-[10px] text-[#8C929D] mb-1.5 text-right font-medium">Enter para enviar</div>
 
-                {/* Plantillas de Respuestas Rápidas Comerciales: siempre visibles en escritorio, desplegables en móvil */}
+                {/* Plantillas de Respuestas Rápidas Comerciales + Sugerencia IA en 1 clic */}
                 <div
                   className={`${
                     showMobileQuickReplies ? "flex" : "hidden lg:flex"
                   } items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none text-[11px]`}
                 >
-                  <span className="text-[10px] font-bold text-[#8C929D] shrink-0 flex items-center gap-1 pl-0.5">
-                    <Sparkles className="w-3 h-3 text-amber-500" /> Rápidas:
-                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSuggestReply}
+                    disabled={suggestingReply || sending}
+                    className="px-2.5 py-1 lg:py-0.5 rounded-full bg-[#073B2E] hover:bg-[#094D3C] text-white border border-[#073B2E] shrink-0 font-bold transition-all cursor-pointer shadow-2xs inline-flex items-center gap-1 disabled:opacity-50"
+                    title="Redactar una respuesta sugerida con IA usando el historial de este chat"
+                  >
+                    {suggestingReply ? (
+                      <Loader2 className="w-3 h-3 animate-spin text-emerald-300" />
+                    ) : (
+                      <Sparkles className="w-3 h-3 text-amber-300" />
+                    )}
+                    <span>{suggestingReply ? "Redactando..." : "Sugerir con IA"}</span>
+                  </button>
                   {QUICK_REPLIES.map((qr) => (
                     <button
                       key={qr.id}

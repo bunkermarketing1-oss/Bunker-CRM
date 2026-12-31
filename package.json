@@ -55,6 +55,7 @@
     "test:ai-assistant": "node --experimental-strip-types --no-warnings --test tests/ai-assistant.test.mjs",
     "test:bunker-assistant": "node --experimental-strip-types --no-warnings --test tests/bunker-assistant.test.mjs",
     "test:push": "node --experimental-strip-types --no-warnings --test tests/push-notifications.test.mjs",
+    "test:rate-limit": "node --experimental-strip-types --no-warnings --test tests/rate-limit.test.mjs",
     "postinstall": "prisma generate",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",

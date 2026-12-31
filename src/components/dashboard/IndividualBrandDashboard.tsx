@@ -1,12 +1,18 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import {
   Activity,
+  CalendarPlus,
   CheckSquare,
   DollarSign,
+  Inbox,
   KanbanSquare,
+  MessageSquare,
+  Phone,
   Plug,
+  UserPlus,
   Users,
 } from "lucide-react";
 import StatCard from "@/components/ui/StatCard";
@@ -40,9 +46,38 @@ export default function IndividualBrandDashboard({
   const pipelineLink = activeClientId ? `${ROUTES.PIPELINE}?clientId=${activeClientId}` : ROUTES.PIPELINE;
   const tasksLink = activeClientId ? `${ROUTES.TASKS}?clientId=${activeClientId}` : ROUTES.TASKS;
   const activitiesLink = activeClientId ? `${ROUTES.ACTIVITIES}?clientId=${activeClientId}` : ROUTES.ACTIVITIES;
+  const inboxLink = activeClientId ? `${ROUTES.INBOX}?clientId=${activeClientId}` : ROUTES.INBOX;
+  const appointmentsLink = activeClientId ? `${ROUTES.APPOINTMENTS}?clientId=${activeClientId}` : ROUTES.APPOINTMENTS;
+  const callsLink = activeClientId ? `${ROUTES.CALLS}?clientId=${activeClientId}` : ROUTES.CALLS;
+  const smsLink = activeClientId ? `${ROUTES.SMS}?clientId=${activeClientId}` : ROUTES.SMS;
+
+  const quickLinks = [
+    { href: inboxLink, label: "Bandeja de chats", icon: Inbox, accent: "bg-[#073B2E] text-white border-[#073B2E] hover:bg-[#094D3C]" },
+    { href: appointmentsLink, label: "Agenda y citas", icon: CalendarPlus, accent: "bg-white dark:bg-[#121417] text-[#121417] dark:text-white border-[#E2E5EB] dark:border-[#1F242D] hover:border-[#073B2E]/50" },
+    { href: callsLink, label: "Llamar", icon: Phone, accent: "bg-white dark:bg-[#121417] text-[#121417] dark:text-white border-[#E2E5EB] dark:border-[#1F242D] hover:border-[#073B2E]/50" },
+    { href: smsLink, label: "Enviar SMS", icon: MessageSquare, accent: "bg-white dark:bg-[#121417] text-[#121417] dark:text-white border-[#E2E5EB] dark:border-[#1F242D] hover:border-[#073B2E]/50" },
+    { href: leadsLink, label: "Prospectos", icon: UserPlus, accent: "bg-white dark:bg-[#121417] text-[#121417] dark:text-white border-[#E2E5EB] dark:border-[#1F242D] hover:border-[#073B2E]/50" },
+  ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
+      {/* Accesos rápidos de interacción con clientes */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+        {quickLinks.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-bold whitespace-nowrap shrink-0 shadow-2xs transition-all active:scale-95 ${item.accent}`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </div>
+
       {/* 4 Tarjetas de Rendimiento Cápsula Orvion */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
