@@ -11,6 +11,56 @@ import { ACCOUNT_STATUS, ACCOUNT_TYPE } from "@/lib/constants/integrations";
 import { MESSAGE_CHANNEL, MESSAGE_DIRECTION, MESSAGE_STATUS, type MessageChannel } from "@/lib/constants/messaging";
 import { LEAD_SOURCE, LEAD_STATUS } from "@/lib/constants/crm";
 import { getLeadAvatarUrl } from "@/lib/avatar";
+import { isMetaCdnMediaUrl } from "@/lib/inbox-media-url";
+import {
+  composeMetaMessageBody,
+  extractMetaGraphMessageContent,
+  extractMetaWebhookContent,
+} from "@/lib/meta-attachments";
+import { storeInboxMedia } from "@/services/inbox-media.service";
+
+const META_MEDIA_DOWNLOAD_TIMEOUT_MS = 10_000;
+const META_MEDIA_MAX_BYTES = 20 * 1024 * 1024; // 20 MB
+
+/**
+ * Descarga un archivo multimedia de los CDN temporales de Meta (`lookaside.fbsbx.com`, `cdn.fbsbx.com`,
+ * `fbcdn.net`) y lo sube a nuestro almacenamiento con su extensión real (`.mp4`, `.jpg`, `.ogg`, etc.),
+ * para que la bandeja sepa exactamente cómo reproducirlo y no expire con el tiempo.
+ */
+async function persistMetaMediaUrl(url: string, organizationId: string): Promise<string> {
+  if (!isMetaCdnMediaUrl(url)) return url;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), META_MEDIA_DOWNLOAD_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return url;
+
+    const contentType = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    // Si Meta devolvió HTML o JSON (por ejemplo un error de firma), no guardarlo como archivo.
+    if (!contentType || contentType.startsWith("text/") || contentType.includes("json")) {
+      return url;
+    }
+
+    const declaredLength = Number(res.headers.get("content-length") || 0);
+    if (declaredLength > META_MEDIA_MAX_BYTES) return url;
+
+    const buffer = Buffer.from(await res.arrayBuffer());
+    if (buffer.length === 0 || buffer.length > META_MEDIA_MAX_BYTES) return url;
+
+    const storedUrl = await storeInboxMedia({ organizationId, buffer, contentType });
+    return storedUrl || url;
+  } catch {
+    return url;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function persistMetaMediaUrls(urls: string[], organizationId: string): Promise<string[]> {
+  if (urls.length === 0) return [];
+  return Promise.all(urls.map((url) => persistMetaMediaUrl(url, organizationId)));
+}
 
 function isGenericLeadName(name: unknown): boolean {
   if (!name || typeof name !== "string") return true;
@@ -35,6 +85,7 @@ export interface ProcessMessagingResult {
 // Solo se considera duplicado si el gemelo llegó por la OTRA vía (los ids de cada vía empiezan distinto): así, si el
 // cliente escribe "Hola" tres veces seguidas, se guardan las tres.
 const INSTAGRAM_DUPLICATE_WINDOW_MS = 2 * 60 * 1000;
+const INSTAGRAM_MEDIA_DUPLICATE_WINDOW_MS = 15 * 1000;
 const ID_FAMILY_PREFIX_LENGTH = 4;
 
 async function isDuplicateInstagramMessage(candidate: {
@@ -44,8 +95,11 @@ async function isDuplicateInstagramMessage(candidate: {
   body: string;
   at: Date;
   providerMsgId: string;
+  hasMedia?: boolean;
 }): Promise<boolean> {
-  const twin = await prisma.message.findFirst({
+  const otherFamily = { NOT: { providerMsgId: { startsWith: candidate.providerMsgId.slice(0, ID_FAMILY_PREFIX_LENGTH) } } };
+
+  const exactTwin = await prisma.message.findFirst({
     where: {
       organizationId: candidate.organizationId,
       channel: MESSAGE_CHANNEL.INSTAGRAM,
@@ -56,11 +110,34 @@ async function isDuplicateInstagramMessage(candidate: {
         gte: new Date(candidate.at.getTime() - INSTAGRAM_DUPLICATE_WINDOW_MS),
         lte: new Date(candidate.at.getTime() + INSTAGRAM_DUPLICATE_WINDOW_MS),
       },
-      NOT: { providerMsgId: { startsWith: candidate.providerMsgId.slice(0, ID_FAMILY_PREFIX_LENGTH) } },
+      ...otherFamily,
     },
     select: { id: true },
   });
-  return Boolean(twin);
+  if (exactTwin) return true;
+
+  // Cuando el webhook ya guardó el archivo en nuestro Storage y la sincronización vuelve a traer el mismo
+  // mensaje desde la otra familia de IDs, sus URLs en Storage difieren aunque sean el mismo envío.
+  if (candidate.hasMedia) {
+    const mediaTwin = await prisma.message.findFirst({
+      where: {
+        organizationId: candidate.organizationId,
+        channel: MESSAGE_CHANNEL.INSTAGRAM,
+        recipient: candidate.recipient,
+        direction: candidate.direction,
+        body: { contains: "http" },
+        createdAt: {
+          gte: new Date(candidate.at.getTime() - INSTAGRAM_MEDIA_DUPLICATE_WINDOW_MS),
+          lte: new Date(candidate.at.getTime() + INSTAGRAM_MEDIA_DUPLICATE_WINDOW_MS),
+        },
+        ...otherFamily,
+      },
+      select: { id: true },
+    });
+    if (mediaTwin) return true;
+  }
+
+  return false;
 }
 
 /**
@@ -157,18 +234,10 @@ async function handleSingleMessagingItem(
     return false;
   }
 
-  // Contenido del mensaje de texto o indicación de archivo adjunto
-  let bodyText = (item.message?.text || item.postback?.title || item.postback?.payload || "").trim();
-  const attachmentUrl = item.message?.attachments?.[0]?.payload?.url;
-  if (attachmentUrl) {
-    bodyText = bodyText ? `${bodyText}\n${attachmentUrl}` : attachmentUrl;
-  } else if (!bodyText && item.message?.attachments && item.message.attachments.length > 0) {
-    const firstType = item.message.attachments[0]?.type || "archivo";
-    bodyText = `[${firstType.toUpperCase()}]`;
-  }
-  if (!bodyText) {
-    bodyText = "[Mensaje interactivo]";
-  }
+  // Contenido del mensaje (texto, adjuntos múltiples, plantillas, reels e historias) persistiendo CDN temporales
+  const extracted = extractMetaWebhookContent(item);
+  const resolvedUrls = await persistMetaMediaUrls(extracted.mediaUrls, connectedAccount.organizationId);
+  const bodyText = composeMetaMessageBody(extracted, resolvedUrls);
 
   // 1. Localizar o registrar el Lead (Prospecto) en el CRM para esta conversación
   let lead = await prisma.lead.findFirst({
@@ -279,6 +348,7 @@ async function handleSingleMessagingItem(
       body: bodyText,
       at: new Date(),
       providerMsgId: mid,
+      hasMedia: resolvedUrls.length > 0,
     }))
   ) {
     return false;
@@ -632,10 +702,9 @@ export async function syncConnectedPageConversations(connectedAccountId: string)
           });
         }
       } else {
-        const attachmentUrl = msg.attachments?.data?.[0]?.image_data?.url || msg.attachments?.data?.[0]?.file_url;
-        const inboundBody = msg.message
-          ? (attachmentUrl ? `${msg.message}\n${attachmentUrl}` : msg.message)
-          : (attachmentUrl || "[Mensaje multimedia]");
+        const extracted = extractMetaGraphMessageContent(msg);
+        const resolvedUrls = await persistMetaMediaUrls(extracted.mediaUrls, account.organizationId);
+        const inboundBody = composeMetaMessageBody(extracted, resolvedUrls);
 
         // En Instagram el id con el que Meta firma los mensajes de la marca no siempre coincide con el id de la cuenta
         // conectada. Si ya sabemos quién es el cliente, todo mensaje que no sea suyo lo mandó la marca.
@@ -654,6 +723,7 @@ export async function syncConnectedPageConversations(connectedAccountId: string)
             body: inboundBody,
             at: new Date(msg.created_time),
             providerMsgId: msg.id,
+            hasMedia: resolvedUrls.length > 0,
           }))
         ) {
           continue;

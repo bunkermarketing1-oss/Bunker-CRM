@@ -275,9 +275,22 @@ export interface MetaLeadgenChange {
   created_time?: number; // unix
 }
 
+export interface MetaTemplateElement {
+  title?: string;
+  subtitle?: string;
+  image_url?: string;
+  default_action?: { url?: string };
+}
+
 export interface MetaMessagingAttachment {
   type: string;
-  payload?: { url?: string };
+  payload?: {
+    url?: string;
+    title?: string;
+    sticker_id?: number;
+    elements?: MetaTemplateElement[];
+    generic?: { elements?: MetaTemplateElement[] };
+  };
 }
 
 export interface MetaMessagingItem {
@@ -288,6 +301,11 @@ export interface MetaMessagingItem {
     mid: string;
     text?: string;
     is_echo?: boolean;
+    sticker_id?: number;
+    reply_to?: {
+      mid?: string;
+      story?: { url?: string; id?: string };
+    };
     attachments?: MetaMessagingAttachment[];
   };
   postback?: {
@@ -370,10 +388,25 @@ export interface MetaConversationMessageItem {
   attachments?: {
     data?: Array<{
       mime_type?: string;
+      name?: string;
       image_data?: { url?: string };
+      video_data?: { url?: string; preview_url?: string };
       file_url?: string;
     }>;
   };
+  shares?: {
+    data?: Array<{
+      id?: string;
+      link?: string;
+      name?: string;
+      description?: string;
+    }>;
+  };
+  story?: {
+    reply_to?: { id?: string; link?: string };
+    mention?: { id?: string; link?: string };
+  };
+  sticker?: string;
 }
 
 export interface MetaPageConversation {
@@ -394,11 +427,15 @@ export async function listPageConversations(
   platform?: "messenger" | "instagram"
 ) {
   const isInstagram = platform === "instagram";
-  const fields = isInstagram
+  // Incluimos video_data, shares, story y sticker para recuperar videos, reels, historias y tarjetas que antes caían en "[Mensaje multimedia]".
+  const richFields = isInstagram
+    ? "id,updated_time,snippet,unread_count,participants{id,username,name},messages.limit(8){id,message,created_time,from,attachments{image_data,video_data,file_url,mime_type,name},shares{link,name,description},story}"
+    : "id,updated_time,snippet,unread_count,senders,messages.limit(25){id,message,created_time,from,attachments{image_data,video_data,file_url,mime_type,name},shares{link,name,description},sticker}";
+  const basicFields = isInstagram
     ? "id,updated_time,snippet,unread_count,participants{id,username,name},messages.limit(8){id,message,created_time,from,attachments{image_data,file_url,mime_type}}"
     : "id,updated_time,snippet,unread_count,senders,messages.limit(25){id,message,created_time,from,attachments{image_data,file_url,mime_type}}";
 
-  try {
+  const fetchWithFields = async (fields: string) => {
     const params: Record<string, string> = {
       access_token: pageToken,
       fields,
@@ -412,9 +449,20 @@ export async function listPageConversations(
       undefined,
       isInstagram ? META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS : META_GRAPH_TIMEOUT_MS
     );
-    if (res.data && res.data.length > 0) return res.data;
+    return res.data || [];
+  };
+
+  try {
+    const data = await fetchWithFields(richFields);
+    if (data.length > 0) return data;
   } catch (err) {
-    console.warn(`[META_CONVERSATIONS] Falló consulta primaria en ${pageId} (${platform || "default"}):`, err);
+    console.warn(`[META_CONVERSATIONS] Falló consulta enriquecida en ${pageId} (${platform || "default"}), reintentando básica:`, err);
+    try {
+      const fallbackData = await fetchWithFields(basicFields);
+      if (fallbackData.length > 0) return fallbackData;
+    } catch (fallbackErr) {
+      console.warn(`[META_CONVERSATIONS] Falló consulta básica en ${pageId} (${platform || "default"}):`, fallbackErr);
+    }
   }
 
   return [];

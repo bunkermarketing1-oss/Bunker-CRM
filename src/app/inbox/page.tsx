@@ -49,6 +49,8 @@ import { findUnattendedChats } from "@/lib/unattended-chats";
 import { playAlarmClockSound } from "@/lib/alarm-sound";
 import { BrandPicker } from "@/components/inbox/BrandPicker";
 import { UnattendedChatsAlert } from "@/components/inbox/UnattendedChatsAlert";
+import { MessageContent } from "@/components/inbox/MessageMedia";
+import { formatMessagePreview } from "@/lib/inbox-media-url";
 import type {
   ConversationItem,
   ConversationMessage,
@@ -184,35 +186,6 @@ interface AttachedFile {
   error?: string;
 }
 
-function isImageUrl(url: string): boolean {
-  if (!url) return false;
-  const lower = url.toLowerCase();
-  const clean = lower.split("?")[0];
-  if (/\.(jpe?g|png|webp|gif|svg|bmp)$/i.test(clean)) return true;
-  if (
-    lower.includes("fbsbx.com") ||
-    lower.includes("fbcdn.net") ||
-    lower.includes("cdninstagram.com") ||
-    lower.includes("profilepic") ||
-    lower.includes("randomuser.me/api/portraits")
-  ) {
-    return true;
-  }
-  return false;
-}
-
-function isVideoUrl(url: string): boolean {
-  if (!url) return false;
-  const clean = url.split("?")[0].toLowerCase();
-  return /\.(mp4|webm|mov|3gp|m4v)$/i.test(clean);
-}
-
-function isAudioUrl(url: string): boolean {
-  if (!url) return false;
-  const clean = url.split("?")[0].toLowerCase();
-  return /\.(mp3|wav|ogg|m4a|aac|opus)$/i.test(clean);
-}
-
 function isRealPhoneNumber(phone?: string | null): boolean {
   if (!phone) return false;
   const clean = phone.trim();
@@ -222,122 +195,10 @@ function isRealPhoneNumber(phone?: string | null): boolean {
   return /^\d{10,12}$/.test(clean);
 }
 
-function getFilenameFromUrl(url: string): string {
-  try {
-    const pathname = new URL(url).pathname;
-    const segments = pathname.split("/");
-    const last = segments[segments.length - 1];
-    return decodeURIComponent(last) || "Archivo adjunto";
-  } catch {
-    return "Archivo adjunto";
-  }
-}
-
 function formatDuration(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
-/** Ruta de las URLs temporales con las que Meta entrega los archivos de WhatsApp (caducan y exigen token). */
-const WHATSAPP_TEMP_MEDIA_PATH = "whatsapp_business/attachments";
-
-function renderMessageContent(body: string, isOutbound: boolean) {
-  if (!body) return null;
-
-  // Detectar URLs en el cuerpo del mensaje
-  const urlRegex = /(https?:\/\/[^\s]+)/g;
-  const parts = body.split(urlRegex);
-
-  return (
-    <div className="space-y-2">
-      {parts.map((part, idx) => {
-        if (/^https?:\/\/[^\s]+$/i.test(part)) {
-          // Enlaces temporales de Meta guardados antes de copiar los archivos a nuestro almacenamiento: ya caducaron.
-          if (part.includes(WHATSAPP_TEMP_MEDIA_PATH)) {
-            return (
-              <p key={idx} className="text-[11px] italic opacity-70">
-                Archivo no disponible
-              </p>
-            );
-          }
-          const isImg = isImageUrl(part);
-          if (isImg) {
-            return (
-              <div key={idx} className="relative group/img my-1">
-                <img
-                  src={part}
-                  alt="Fotografía adjunta"
-                  className="rounded-lg max-h-72 w-auto max-w-full object-cover border border-black/10 cursor-pointer hover:opacity-95 transition-opacity shadow-xs"
-                  onClick={() => window.open(part, "_blank")}
-                  loading="lazy"
-                />
-                <button
-                  type="button"
-                  onClick={() => window.open(part, "_blank")}
-                  className="absolute bottom-2 right-2 bg-black/70 hover:bg-black/90 text-white rounded-md px-2 py-1 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center gap-1 text-[10px]"
-                  title="Ver imagen en tamaño completo"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  <span>Ampliar</span>
-                </button>
-              </div>
-            );
-          }
-
-          if (isVideoUrl(part)) {
-            return (
-              <div key={idx} className="my-1.5">
-                <video controls src={part} preload="metadata" className="rounded-lg max-h-72 w-auto max-w-full border border-black/10 bg-black" />
-              </div>
-            );
-          }
-
-          const isAud = isAudioUrl(part);
-          if (isAud) {
-            return (
-              <div key={idx} className="my-1.5 p-1 bg-black/5 dark:bg-white/5 rounded-lg">
-                <audio controls src={part} className="w-full max-w-xs h-8" preload="metadata" />
-              </div>
-            );
-          }
-
-          // Es un documento u otro archivo
-          const fileName = getFilenameFromUrl(part);
-          return (
-            <a
-              key={idx}
-              href={part}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-medium transition my-1 max-w-full overflow-hidden ${isOutbound
-                  ? "bg-white/10 hover:bg-white/20 text-white border-white/20"
-                  : "bg-[#F8F9FA] hover:bg-[#F2F4F7] text-[#101828] border-[#EAECF0]"
-                }`}
-            >
-              <div className="w-8 h-8 rounded-md bg-amber-500/10 flex items-center justify-center shrink-0">
-                <FileText className="w-4 h-4 text-amber-500" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="truncate font-semibold text-[11px]">{fileName}</p>
-                <p className="text-[10px] opacity-70">Clic para abrir o descargar</p>
-              </div>
-              <ExternalLink className="w-3.5 h-3.5 opacity-60 shrink-0" />
-            </a>
-          );
-        }
-
-        // Texto regular (si no está vacío)
-        const trimmed = part.trim();
-        if (!trimmed) return null;
-        return (
-          <p key={idx} className="whitespace-pre-wrap leading-relaxed">
-            {part}
-          </p>
-        );
-      })}
-    </div>
-  );
 }
 
 // Un canal vacío no se queda mudo: dice con franqueza qué pasa posiblemente y dónde repararlo.
@@ -1555,7 +1416,7 @@ function UnifiedInboxPageContent() {
                       {/* Snippet de último mensaje + insignia móvil limpia en la misma línea */}
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-[13px] lg:text-[11px] text-[#64748B] dark:text-[#94A3B8] line-clamp-1 leading-snug min-w-0">
-                          {conv.lastMessageText}
+                          {formatMessagePreview(conv.lastMessageText)}
                         </p>
                         <div className="flex items-center gap-1.5 shrink-0 lg:hidden">
                           {hasUnread ? (
@@ -1853,7 +1714,7 @@ function UnifiedInboxPageContent() {
                               : "bg-white dark:bg-[#1A1D24] text-[#121417] dark:text-white border border-[#E2E5EB] dark:border-[#2A2E37] rounded-[22px] rounded-bl-xs"
                             }`}
                         >
-                          {renderMessageContent(m.body, isOutbound)}
+                          <MessageContent body={m.body} isOutbound={isOutbound} />
                         </div>
                         {isOutbound && m.status === "failed" && (
                           <div className="max-w-[84%] sm:max-w-md text-right text-[10px] text-red-600 dark:text-red-400 mt-1 px-1 font-semibold leading-snug">
