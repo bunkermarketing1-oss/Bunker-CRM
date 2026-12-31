@@ -242,11 +242,11 @@ function SmsMessagingPageContent() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#E8E6DF] pb-2">
+      <div className="flex items-center gap-2 border-b border-[#E8E6DF] pb-2 overflow-x-auto scrollbar-none">
         <button
           type="button"
           onClick={() => setActiveTab("direct")}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors ${
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
             activeTab === "direct"
               ? "bg-[#1F1E1D] text-white"
               : "bg-[#FAF9F5] text-[#6B6966] hover:bg-[#F4F3EE] hover:text-[#1F1E1D]"
@@ -260,7 +260,7 @@ function SmsMessagingPageContent() {
           <button
             type="button"
             onClick={() => setActiveTab("bulk")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
               activeTab === "bulk"
                 ? "bg-[#1F1E1D] text-white"
                 : "bg-[#FAF9F5] text-[#6B6966] hover:bg-[#F4F3EE] hover:text-[#1F1E1D]"
@@ -274,7 +274,7 @@ function SmsMessagingPageContent() {
         <button
           type="button"
           onClick={() => setActiveTab("rules")}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors ${
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
             activeTab === "rules"
               ? "bg-[#1F1E1D] text-white"
               : "bg-[#FAF9F5] text-[#6B6966] hover:bg-[#F4F3EE] hover:text-[#1F1E1D]"
@@ -362,7 +362,7 @@ function SmsMessagingPageContent() {
                   <input
                     type="tel"
                     required
-                    placeholder="+57 300 123 4567 o +52 55 1234 5678"
+                    placeholder="+1 469 123 4567 o +57 300 123 4567"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     className="w-full bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl pl-9 pr-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757] tabular-nums"
@@ -433,7 +433,7 @@ function SmsMessagingPageContent() {
                 <span className="text-[11px] text-[#82807C] tabular-nums">({filteredMessages.length})</span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 {isAdmin && clients.length > 1 && (
                   <select
                     value={filterClient}
@@ -463,14 +463,14 @@ function SmsMessagingPageContent() {
                   </select>
                 )}
 
-                <div className="relative">
+                <div className="relative flex-1 sm:flex-initial">
                   <Search className="w-3.5 h-3.5 text-[#82807C] absolute left-2.5 top-2" />
                   <input
                     type="text"
                     placeholder="Buscar..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl pl-8 pr-2.5 py-1.5 text-xs text-[#1F1E1D] w-32 sm:w-40 focus:outline-none focus:border-[#D97757]"
+                    className="bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl pl-8 pr-2.5 py-1.5 text-xs text-[#1F1E1D] w-full sm:w-40 focus:outline-none focus:border-[#D97757]"
                   />
                 </div>
               </div>

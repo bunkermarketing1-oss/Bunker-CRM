@@ -26,6 +26,7 @@ export default function CallsPage() {
 function CallsContent() {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN" && !user?.isClientUser;
+  const isSupervisor = isAdmin || Boolean(user?.isClientOwner);
   const searchParams = useSearchParams();
   const urlClientId = searchParams.get("clientId");
   const urlPhone = searchParams.get("phone");
@@ -159,12 +160,14 @@ function CallsContent() {
             onReject={() => device.rejectIncoming()}
           />
 
-          {/* Panel de Supervisión en Vivo (Admin o Dueño de Cliente) */}
-          <LiveCallsPanel
-            calls={liveCalls}
-            canJoin={canJoin}
-            onMonitor={(callId, mode, label) => device.monitor(callId, mode, label)}
-          />
+          {/* Panel de Supervisión en Vivo (solo Admin o Dueño de Cliente; un asesor no puede monitorear) */}
+          {isSupervisor && (
+            <LiveCallsPanel
+              calls={liveCalls}
+              canJoin={canJoin}
+              onMonitor={(callId, mode, label) => device.monitor(callId, mode, label)}
+            />
+          )}
         </div>
 
         {/* Columna Derecha: Historial de Llamadas y Configuración de Líneas (7 cols) */}

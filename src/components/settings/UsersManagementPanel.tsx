@@ -18,6 +18,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { ROLES, type StoredUserRole } from "@/lib/roles";
+import { useAuth } from "@/context/AuthContext";
 import { useUsersManagement, type ManagedUser } from "@/hooks/useUsersManagement";
 import { useActiveClientId } from "@/hooks/useActiveClientId";
 import { useClientOptions } from "@/hooks/useClientOptions";
@@ -30,6 +31,9 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 export function UsersManagementPanel() {
+  const { user: currentUser } = useAuth();
+  const isBunkerAdmin = Boolean(currentUser && !currentUser.isClientUser);
+
   const {
     users,
     loading,
@@ -115,12 +119,17 @@ export function UsersManagementPanel() {
     setIsSubmitting(true);
     setCreateError(null);
 
+    const effectiveRole: StoredUserRole = isBunkerAdmin ? createRole : ROLES.CLIENT;
     const payload = {
       name: createName.trim(),
       email: createEmail.trim().toLowerCase(),
       password: createPassword || undefined,
-      role: createRole,
-      clientId: createRole === ROLES.ADMIN ? null : createClientId || null,
+      role: effectiveRole,
+      clientId: !isBunkerAdmin
+        ? currentUser?.clientId ?? null
+        : effectiveRole === ROLES.ADMIN
+        ? null
+        : createClientId || null,
     };
 
     const res = await createUser(payload);
@@ -132,7 +141,7 @@ export function UsersManagementPanel() {
         name: createName.trim(),
         email: createEmail.trim().toLowerCase(),
         password: res.tempPassword,
-        role: createRole,
+        role: effectiveRole,
       });
     } else {
       setCreateError(res.error || "No se pudo crear el usuario.");
@@ -244,12 +253,12 @@ export function UsersManagementPanel() {
             className="px-3 py-1.5 rounded-full border border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] text-xs text-[#121417] dark:text-white font-semibold focus:outline-none cursor-pointer"
           >
             <option value="all" className="dark:bg-[#1A1D24]">Todos los roles</option>
-            {!activeClientId && <option value="ADMIN" className="dark:bg-[#1A1D24]">Administrador / CEO</option>}
+            {isBunkerAdmin && !activeClientId && <option value="ADMIN" className="dark:bg-[#1A1D24]">Administrador / CEO</option>}
             <option value="CLIENT_OWNER" className="dark:bg-[#1A1D24]">Director de Empresa</option>
             <option value="CLIENT" className="dark:bg-[#1A1D24]">Asesor de Ventas</option>
           </select>
 
-          {!activeClientId && (
+          {isBunkerAdmin && !activeClientId && (
           <select
             value={clientFilter}
             onChange={(e) => setClientFilter(e.target.value)}
@@ -338,9 +347,11 @@ export function UsersManagementPanel() {
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <div className="flex justify-end">
-                          <ActionMenu items={menuItems} />
-                        </div>
+                        {isBunkerAdmin && (
+                          <div className="flex justify-end">
+                            <ActionMenu items={menuItems} />
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -412,39 +423,48 @@ export function UsersManagementPanel() {
                 />
               </div>
 
-              <div>
-                <label className="block font-bold text-[#121417] dark:text-white mb-1.5">
-                  Rol y Nivel de Acceso *
-                </label>
-                <select
-                  value={createRole}
-                  onChange={(e) => setCreateRole(e.target.value as StoredUserRole)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl border border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] text-xs text-[#121417] dark:text-white focus:outline-none focus:border-amber-500 cursor-pointer font-medium"
-                >
-                  <option value={ROLES.CLIENT} className="dark:bg-[#1A1D24]">👤 Asesor de Ventas (Atiende prospectos, WhatsApp y llamadas)</option>
-                  <option value={ROLES.CLIENT_OWNER} className="dark:bg-[#1A1D24]">🏢 Director de Empresa (Supervisión comercial y escucha de llamadas)</option>
-                  {!activeClientId && (
-                    <option value={ROLES.ADMIN} className="dark:bg-[#1A1D24]">👑 Administrador / CEO (Acceso total de Agencia)</option>
-                  )}
-                </select>
-              </div>
+              {isBunkerAdmin ? (
+                <>
+                  <div>
+                    <label className="block font-bold text-[#121417] dark:text-white mb-1.5">
+                      Rol y Nivel de Acceso *
+                    </label>
+                    <select
+                      value={createRole}
+                      onChange={(e) => setCreateRole(e.target.value as StoredUserRole)}
+                      className="w-full px-3.5 py-2.5 rounded-2xl border border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] text-xs text-[#121417] dark:text-white focus:outline-none focus:border-amber-500 cursor-pointer font-medium"
+                    >
+                      <option value={ROLES.CLIENT} className="dark:bg-[#1A1D24]">👤 Asesor de Ventas (Atiende prospectos, WhatsApp y llamadas)</option>
+                      <option value={ROLES.CLIENT_OWNER} className="dark:bg-[#1A1D24]">🏢 Director de Empresa (Supervisión comercial y escucha de llamadas)</option>
+                      {!activeClientId && (
+                        <option value={ROLES.ADMIN} className="dark:bg-[#1A1D24]">👑 Administrador / CEO (Acceso total de Agencia)</option>
+                      )}
+                    </select>
+                  </div>
 
-              {createRole !== ROLES.ADMIN && clients.length > 1 && !activeClientId && (
-                <div>
-                  <label className="block font-bold text-[#121417] dark:text-white mb-1.5">
-                    Empresa Asignada *
-                  </label>
-                  <select
-                    value={createClientId}
-                    onChange={(e) => setCreateClientId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-2xl border border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] text-xs text-[#121417] dark:text-white focus:outline-none focus:border-amber-500 cursor-pointer font-medium"
-                  >
-                    {clients.map((c) => (
-                      <option key={c.id} value={c.id} className="dark:bg-[#1A1D24]">
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  {createRole !== ROLES.ADMIN && clients.length > 1 && !activeClientId && (
+                    <div>
+                      <label className="block font-bold text-[#121417] dark:text-white mb-1.5">
+                        Empresa Asignada *
+                      </label>
+                      <select
+                        value={createClientId}
+                        onChange={(e) => setCreateClientId(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-2xl border border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] text-xs text-[#121417] dark:text-white focus:outline-none focus:border-amber-500 cursor-pointer font-medium"
+                      >
+                        {clients.map((c) => (
+                          <option key={c.id} value={c.id} className="dark:bg-[#1A1D24]">
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="p-3 rounded-2xl bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] text-[11px] text-[#667085] dark:text-[#94A3B8]">
+                  Se creará como <strong className="text-[#121417] dark:text-white">Asesor de Ventas</strong> dentro de{" "}
+                  <strong className="text-[#121417] dark:text-white">{currentUser?.clientName || "tu empresa"}</strong>.
                 </div>
               )}
 

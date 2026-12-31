@@ -1,5 +1,6 @@
 import React from "react";
-import { Crown, Calendar, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Crown, Calendar, Trash2, UserPlus } from "lucide-react";
 import ActionMenu, { type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { ADVISOR_STATUS, ADVISOR_STATUS_LABEL, type AdvisorStatus } from "@/lib/constants/team";
 import { formatClock } from "@/lib/team-live";
@@ -10,6 +11,7 @@ interface AdvisorLiveTableProps {
   loading: boolean;
   /** Bunker ve varios clientes a la vez: se muestra la columna de empresa. */
   showClient: boolean;
+  manageUsersHref?: string;
   onOpenAttendanceModal?: (sellerId: string, sellerName: string) => void;
   onDeleteAdvisor?: (sellerId: string, sellerName: string) => void;
 }
@@ -62,6 +64,7 @@ export function AdvisorLiveTable({
   advisors,
   loading,
   showClient,
+  manageUsersHref,
   onOpenAttendanceModal,
   onDeleteAdvisor,
 }: AdvisorLiveTableProps) {
@@ -100,9 +103,76 @@ export function AdvisorLiveTable({
       {loading && advisors.length === 0 ? (
         <p className="px-5 py-10 text-center text-xs text-[#8C929D] font-medium">Cargando actividad de ejecutivos…</p>
       ) : advisors.length === 0 ? (
-        <p className="px-5 py-10 text-center text-xs text-[#8C929D] font-medium">No hay ejecutivos de venta asignados a esta empresa.</p>
+        <div className="px-6 py-10 text-center space-y-3">
+          <p className="text-xs font-bold text-[#121417] dark:text-white">
+            Todavía no hay asesores de portal asignados a esta empresa.
+          </p>
+          <p className="text-[11px] text-[#8C929D] max-w-md mx-auto leading-relaxed">
+            Crea o asigna al menos un asesor comercial para monitorear aquí su turno, llamadas, mensajes y SLA en tiempo real.
+          </p>
+          {manageUsersHref && (
+            <Link
+              href={manageUsersHref}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#121417] dark:bg-white text-white dark:text-[#121417] text-xs font-bold shadow-xs"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-amber-400" />
+              <span>Crear asesor en Equipo</span>
+            </Link>
+          )}
+        </div>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+          {/* Vista móvil en tarjetas limpias (sin scroll horizontal incómodo) */}
+          <div className="md:hidden divide-y divide-[#F2F4F7] dark:divide-[#1F242D]">
+            {advisors.map((advisor) => (
+              <div
+                key={advisor.userId}
+                onClick={() => onOpenAttendanceModal?.(advisor.userId, advisor.name)}
+                className="p-4 space-y-3 active:bg-[#F8F9FA] dark:active:bg-[#181B22] cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-[#121417] dark:text-white flex items-center gap-1.5 truncate">
+                      <span className="truncate">{advisor.name}</span>
+                      {advisor.isOwner && <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-label="Dueño" />}
+                    </p>
+                    <p className="text-[11px] text-[#8C929D] truncate">
+                      {showClient ? advisor.clientName ?? "Sin empresa" : advisor.email}
+                    </p>
+                  </div>
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <ActionMenu items={buildMenuItems(advisor)} />
+                  </div>
+                </div>
+
+                <StatusCell advisor={advisor} />
+
+                <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+                  <div className="rounded-xl bg-[#F8F9FA] dark:bg-[#1A1D24] py-2 px-1.5">
+                    <p className="text-[10px] text-[#8C929D] font-medium">Llamadas</p>
+                    <p className="text-xs font-black text-[#121417] dark:text-white tabular-nums">
+                      {advisor.today.callsMade}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#F8F9FA] dark:bg-[#1A1D24] py-2 px-1.5">
+                    <p className="text-[10px] text-[#8C929D] font-medium">Mensajes</p>
+                    <p className="text-xs font-black text-[#121417] dark:text-white tabular-nums">
+                      {advisor.today.totalMessagesSent}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#F8F9FA] dark:bg-[#1A1D24] py-2 px-1.5">
+                    <p className="text-[10px] text-[#8C929D] font-medium">Hablado</p>
+                    <p className="text-xs font-black text-[#121417] dark:text-white tabular-nums">
+                      {formatClock(advisor.today.talkTimeSec)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Vista escritorio en tabla completa */}
+          <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-[#F8F9FA] dark:bg-[#181B22] text-[#8C929D] text-[11px] border-b border-[#F2F4F7] dark:border-[#1F242D]">
               <tr>
@@ -193,7 +263,8 @@ export function AdvisorLiveTable({
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
     </section>
   );

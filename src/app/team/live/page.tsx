@@ -127,11 +127,14 @@ function TeamLiveContent() {
   const totalTalkSec = advisors.reduce((acc, a) => acc + a.today.talkTimeSec, 0);
 
   const canJoin = device.phase === "ready" && !device.active;
+  const manageUsersHref = activeClientId
+    ? `${ROUTES.TEAM_USERS}?clientId=${encodeURIComponent(activeClientId)}`
+    : ROUTES.TEAM_USERS;
 
   return (
     <div className="space-y-6 animate-fade-in-up">
       {/* Header Orvion Capsule */}
-      <div className="bg-white dark:bg-[#121417] rounded-[28px] border border-[#E2E5EB] dark:border-[#1F242D] p-6 shadow-orvion">
+      <div className="bg-white dark:bg-[#121417] rounded-[28px] border border-[#E2E5EB] dark:border-[#1F242D] p-4 sm:p-6 shadow-orvion">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -178,7 +181,7 @@ function TeamLiveContent() {
             )}
 
             <Link
-              href={activeClientId ? `${ROUTES.TEAM_USERS}?clientId=${encodeURIComponent(activeClientId)}` : ROUTES.TEAM_USERS}
+              href={manageUsersHref}
               className="px-4 py-2 rounded-full bg-[#121417] dark:bg-white text-white dark:text-[#121417] text-xs font-bold flex items-center gap-1.5 shadow-orvion hover:scale-102 transition-all cursor-pointer"
             >
               <Users className="w-3.5 h-3.5 text-amber-400" />
@@ -282,6 +285,7 @@ function TeamLiveContent() {
             advisors={advisors}
             loading={loading}
             showClient={isAdmin && !selectedClientId}
+            manageUsersHref={manageUsersHref}
             onOpenAttendanceModal={(id, name) => setSelectedSellerForModal({ id, name })}
             onDeleteAdvisor={isAdmin ? (id, name) => {
               setDeleteAdvisorError(null);

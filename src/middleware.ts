@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { isClientRole } from "@/lib/roles";
+import { isClientOwnerRole, isClientRole } from "@/lib/roles";
 import { SESSION_MARKER_COOKIE_NAME } from "@/lib/constants/auth";
 
 const AUTH_COOKIE_NAME = "bunker_session";
@@ -145,12 +145,17 @@ export function middleware(request: NextRequest) {
     const hasClientId = Boolean(tokenPayload?.user_metadata?.clientId);
     // Incluye CLIENT_OWNER: el dueño tampoco entra a las páginas internas de Bunker.
     const isClientUser = (Boolean(userRole) && isClientRole(userRole)) || hasClientId;
+    const isPlainSeller = isClientUser && !isClientOwnerRole(userRole);
 
     const isAdminOnlyPath =
       pathname.startsWith("/marketing") ||
       pathname.startsWith("/automations");
 
-    if (isClientUser && isAdminOnlyPath) {
+    const isSupervisorOnlyPath =
+      pathname.startsWith("/team/live") ||
+      pathname.startsWith("/team/users");
+
+    if ((isClientUser && isAdminOnlyPath) || (isPlainSeller && isSupervisorOnlyPath)) {
       return NextResponse.redirect(new URL("/dashboard", request.url));
     }
   }
