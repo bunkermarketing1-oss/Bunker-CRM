@@ -32,6 +32,8 @@ import {
   Calendar,
   Copy,
   Mic,
+  ArrowLeft,
+  Plus,
 } from "lucide-react";
 import { CreateAppointmentModal } from "@/components/appointments/CreateAppointmentModal";
 import { SocialNetworkIcon } from "@/components/common/SocialNetworkIcon";
@@ -39,6 +41,9 @@ import { getLeadAvatarUrl } from "@/lib/avatar";
 import SlidingTabs from "@/components/ui/SlidingTabs";
 import ActionMenu, { type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { conversationMatchesChannel, mergeConversations, networkOf, type CommentNetwork } from "@/lib/inbox-merge";
+import { formatChatListTime } from "@/lib/chat-time";
+import { ACCOUNT_TYPE } from "@/lib/constants/integrations";
+import { ROUTES } from "@/lib/constants/routes";
 import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { findUnattendedChats } from "@/lib/unattended-chats";
 import { playAlarmClockSound } from "@/lib/alarm-sound";
@@ -48,6 +53,7 @@ import type {
   ConversationItem,
   ConversationMessage,
   AdvisorOption,
+  InboxResponse,
   InboxStats,
 } from "@/types/inbox";
 
@@ -164,17 +170,6 @@ function ContactAvatar({
       </div>
     </div>
   );
-}
-
-function formatTimeAgo(isoString: string): string {
-  const diffMs = Date.now() - new Date(isoString).getTime();
-  const diffMinutes = Math.floor(diffMs / (60 * 1000));
-  if (diffMinutes < 1) return "Ahora";
-  if (diffMinutes < 60) return `hace ${diffMinutes} m`;
-  const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) return `hace ${diffHours} h`;
-  const diffDays = Math.floor(diffHours / 24);
-  return `hace ${diffDays} d`;
 }
 
 interface AttachedFile {
@@ -462,11 +457,15 @@ function UnifiedInboxPageContent() {
     comments: 0,
   });
   const [clients, setClients] = useState<{ id: string; name: string }[]>([]);
+  const [connectedAccounts, setConnectedAccounts] = useState<NonNullable<InboxResponse["connectedAccounts"]>>([]);
   const [advisors, setAdvisors] = useState<AdvisorOption[]>([]);
   const [assigning, setAssigning] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
+  // En móvil la bandeja funciona en 2 pantallas (lista -> chat a pantalla completa), nunca apiladas.
+  const [mobileViewOpen, setMobileViewOpen] = useState(false);
+  const [showMobileQuickReplies, setShowMobileQuickReplies] = useState(false);
 
   // Filtros
   const [activeChannel, setActiveChannel] = useState<string>(() => searchParams.get("channel") || "all");
@@ -624,6 +623,7 @@ function UnifiedInboxPageContent() {
 
           if (json.stats) setStats(json.stats);
           if (json.clients) setClients(json.clients);
+          if (json.connectedAccounts) setConnectedAccounts(json.connectedAccounts);
           if (json.advisors) setAdvisors(json.advisors);
         }
       } catch (err: unknown) {
@@ -648,8 +648,10 @@ function UnifiedInboxPageContent() {
     setConversations([]);
     setStats({ total: 0, unread: 0, whatsapp: 0, messenger: 0, instagram: 0, sms: 0, comments: 0 });
     setSelectedConvId(null);
+    setMobileViewOpen(false);
     setSearchMatchIds(null);
     setClients([]);
+    setConnectedAccounts([]);
     setAdvisors([]);
   }, [activeClientId]);
 
@@ -1147,21 +1149,50 @@ function UnifiedInboxPageContent() {
     if (unattended.length === 0) return;
     setActiveChannel("all");
     setSelectedConvId(unattended[0].id);
+    setMobileViewOpen(true);
   };
+
+  const activeBrandName = isClient
+    ? user?.clientName || "Mi Empresa"
+    : visibleClients[0]?.name || conversations[0]?.clientName || "Bandeja";
+
+  const activeWhatsAppLine = useMemo(() => {
+    const wa = connectedAccounts.find((a) => a.accountType === ACCOUNT_TYPE.WHATSAPP_BUSINESS);
+    return wa?.accountName || null;
+  }, [connectedAccounts]);
+
+  const channelOptions = useMemo(
+    () => [
+      { value: "all", label: "Todos", count: stats.total },
+      { value: "whatsapp", label: "WhatsApp", count: stats.whatsapp, dotClassName: "bg-emerald-500" },
+      { value: "messenger", label: "Messenger", count: stats.messenger, dotClassName: "bg-blue-500" },
+      { value: "instagram", label: "Instagram Direct", mobileLabel: "Instagram", count: stats.instagram, dotClassName: "bg-pink-500" },
+      { value: "sms", label: "SMS", count: stats.sms, dotClassName: "bg-purple-500" },
+      { value: "comments", label: "Comentarios", count: stats.comments, dotClassName: "bg-amber-500" },
+    ],
+    [stats]
+  );
+
+  const newLeadHref =
+    !isClient && activeClientId !== "all"
+      ? `${ROUTES.LEADS}?clientId=${encodeURIComponent(activeClientId)}`
+      : ROUTES.LEADS;
 
   if (needsBrand) return <BrandPicker />;
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-300">
+    <div className="lg:space-y-5 animate-in fade-in duration-300">
       {alertVisible && (
-        <UnattendedChatsAlert
-          chats={unattended}
-          onOpenOldest={openOldestUnattended}
-          onSilence={() => setSilencedUntil(Date.now() + UNATTENDED_SILENCE_MS)}
-        />
+        <div className={mobileViewOpen ? "hidden lg:block" : ""}>
+          <UnattendedChatsAlert
+            chats={unattended}
+            onOpenOldest={openOldestUnattended}
+            onSilence={() => setSilencedUntil(Date.now() + UNATTENDED_SILENCE_MS)}
+          />
+        </div>
       )}
-      {/* Header Estilo Cápsula Orvion */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+      {/* Header Estilo Cápsula Orvion (Escritorio) */}
+      <div className="hidden lg:flex sm:items-center justify-between gap-4 pb-2">
         <div className="space-y-1">
           <h1 className="text-3xl font-extrabold text-[#121417] dark:text-white tracking-tight leading-tight flex items-center gap-2.5">
             <Inbox className="w-7 h-7 text-amber-500 shrink-0" />
@@ -1222,8 +1253,8 @@ function UnifiedInboxPageContent() {
         </div>
       </div>
 
-      {/* Barra de Filtros de Canales & Selector de Clientes */}
-      <div className="p-2 bg-white dark:bg-[#121417] rounded-[22px] border border-[#E2E5EB] dark:border-[#1F242D] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shadow-orvion">
+      {/* Barra de Filtros de Canales & Selector de Clientes (Escritorio) */}
+      <div className="hidden lg:flex p-2 bg-white dark:bg-[#121417] rounded-[22px] border border-[#E2E5EB] dark:border-[#1F242D] lg:flex-row lg:items-center justify-between gap-2.5 shadow-orvion">
         {/* Tabs de Canales */}
         <SlidingTabs
           ariaLabel="Filtrar conversaciones por canal"
@@ -1233,14 +1264,12 @@ function UnifiedInboxPageContent() {
             if (channel === activeChannel) return;
             setActiveChannel(channel);
           }}
-          options={[
-            { value: "all", label: "Todos", count: stats.total },
-            { value: "whatsapp", label: "WhatsApp", count: stats.whatsapp, dotClassName: "bg-emerald-500" },
-            { value: "messenger", label: "Messenger", count: stats.messenger, dotClassName: "bg-blue-500" },
-            { value: "instagram", label: "Instagram Direct", count: stats.instagram, dotClassName: "bg-pink-500" },
-            { value: "sms", label: "SMS", count: stats.sms, dotClassName: "bg-purple-500" },
-            { value: "comments", label: "Comentarios", count: stats.comments, dotClassName: "bg-amber-500" },
-          ]}
+          options={channelOptions.map(({ value, label, count, dotClassName }) => ({
+            value,
+            label,
+            count,
+            dotClassName,
+          }))}
         />
 
         {/* Selector de Marca (solo para administradores) */}
@@ -1269,14 +1298,143 @@ function UnifiedInboxPageContent() {
         )}
       </div>
 
-      {/* Bandeja Dividida en 2 Columnas (Listado + Conversación Activa) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 h-[calc(100vh-270px)] min-h-[550px] items-stretch">
+      {/* Bandeja: 2 pantallas independientes en móvil (Lista -> Chat), 2 columnas en escritorio */}
+      <div className="lg:grid lg:grid-cols-12 lg:gap-5 lg:h-[calc(100vh-270px)] lg:min-h-[550px] lg:items-stretch">
         {/* ========================================================= */}
         {/* COLUMNA IZQUIERDA: LISTA DE CONVERSACIONES (4 cols)      */}
         {/* ========================================================= */}
-        <div className="lg:col-span-4 bg-white dark:bg-[#121417] rounded-[28px] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion flex flex-col overflow-hidden">
-          {/* Buscador de Chats en Servidor */}
-          <div className="p-3 border-b border-[#E2E5EB] dark:border-[#1F242D]">
+        <div
+          className={`${
+            mobileViewOpen ? "hidden lg:flex" : "flex"
+          } lg:col-span-4 bg-white dark:bg-[#121417] min-h-[calc(100dvh-8rem)] lg:min-h-0 lg:rounded-[28px] lg:border lg:border-[#E2E5EB] lg:dark:border-[#1F242D] lg:shadow-orvion flex-col overflow-hidden`}
+        >
+          {/* Cabecera limpia estilo app móvil (Chats + línea activa + acciones + buscador + canales) */}
+          <div className="lg:hidden bg-white dark:bg-[#121417] border-b border-[#F1F3F5] dark:border-[#1F242D]">
+            <div className="px-4 pt-4 pb-2 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-[26px] font-extrabold text-[#121417] dark:text-white tracking-tight leading-none">
+                  Chats
+                </h1>
+                <p className="text-xs text-[#8C929D] font-medium mt-1 truncate">
+                  {[activeBrandName, activeWhatsAppLine].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSoundEnabled((prev) => !prev)}
+                  aria-label={soundEnabled ? "Silenciar alertas" : "Activar alertas"}
+                  title={soundEnabled ? "Alertas sonoras activas" : "Alertas silenciadas"}
+                  className={`w-10 h-10 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+                    soundEnabled
+                      ? "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300"
+                      : "bg-white dark:bg-[#1A1D24] border-[#E2E5EB] dark:border-[#2A2E37] text-[#8C929D]"
+                  }`}
+                >
+                  {soundEnabled ? <Bell className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fetchInbox(false, true)}
+                  disabled={loading}
+                  aria-label="Sincronizar conversaciones"
+                  className="w-10 h-10 rounded-full bg-white dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] text-[#121417] dark:text-white flex items-center justify-center disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-amber-500" : ""}`} />
+                </button>
+                <Link
+                  href={newLeadHref}
+                  aria-label="Registrar nuevo prospecto"
+                  className="w-10 h-10 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-xs flex items-center justify-center transition-colors"
+                >
+                  <Plus className="w-5 h-5 stroke-[2.25]" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Buscador principal a todo lo ancho */}
+            <div className="px-4 pt-2 pb-2.5">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#8C929D] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar nombre, número o mensaje"
+                  className="w-full bg-[#F3F4F7] dark:bg-[#1A1D24] rounded-2xl pl-10 pr-9 py-2.5 text-base text-[#121417] dark:text-white placeholder-[#8C929D] focus:outline-none focus:ring-2 focus:ring-amber-500/40 transition-all"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Limpiar búsqueda"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8C929D] hover:text-[#121417] dark:hover:text-white p-0.5"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Chips ligeros de canal */}
+            <div className="px-4 pb-3 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              {channelOptions.map((opt) => {
+                const isActive = activeChannel === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      if (opt.value !== activeChannel) setActiveChannel(opt.value);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer ${
+                      isActive
+                        ? "bg-[#121417] dark:bg-white text-white dark:text-[#121417]"
+                        : "bg-[#F3F4F7] dark:bg-[#1A1D24] text-[#475467] dark:text-[#94A3B8]"
+                    }`}
+                  >
+                    {opt.dotClassName && <span className={`w-2 h-2 rounded-full ${opt.dotClassName}`} />}
+                    <span>{opt.mobileLabel ?? opt.label}</span>
+                    {opt.count > 0 && (
+                      <span
+                        className={`text-[11px] tabular-nums ${
+                          isActive ? "opacity-80" : "text-[#8C929D]"
+                        }`}
+                      >
+                        {opt.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {showCommentNetworks && (
+              <div className="px-4 pb-3 flex items-center gap-1.5">
+                {([
+                  ["all", "Todos"],
+                  ["facebook", "Facebook"],
+                  ["instagram", "Instagram"],
+                ] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setCommentNetwork(value)}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                      commentNetwork === value
+                        ? "bg-[#121417] text-white border-[#121417] dark:bg-white dark:text-[#121417] dark:border-white"
+                        : "bg-white dark:bg-[#121417] text-[#667085] border-[#E2E5EB] dark:border-[#2A2E37]"
+                    }`}
+                  >
+                    {label} <span className="opacity-60">{commentNetworkCounts[value]}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Buscador de Chats en Servidor (Escritorio) */}
+          <div className="hidden lg:block p-3 border-b border-[#E2E5EB] dark:border-[#1F242D]">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-[#8C929D] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -1312,7 +1470,7 @@ function UnifiedInboxPageContent() {
           </div>
 
           {/* Lista de Conversaciones con Scroll */}
-          <div className="flex-1 overflow-y-auto divide-y divide-[#E2E5EB] dark:divide-[#1F242D]">
+          <div className="flex-1 overflow-y-auto divide-y divide-[#F1F3F5] lg:divide-[#E2E5EB] dark:divide-[#1F242D]">
             {loading && activeConversations.length === 0 ? (
               <div className="py-12 text-center text-[#8C929D] text-xs flex flex-col items-center justify-center gap-2">
                 <RefreshCw className="w-5 h-5 animate-spin text-amber-500" />
@@ -1347,61 +1505,85 @@ function UnifiedInboxPageContent() {
             ) : (
               activeConversations.map((conv) => {
                 const isSelected = activeConversation?.id === conv.id;
+                const hasUnread = conv.unreadCount > 0;
+                const sla =
+                  conv.waitingForReply && conv.lastInboundTime
+                    ? formatSlaTimer(conv.lastInboundTime, now)
+                    : null;
+
                 return (
                   <button
                     key={conv.id}
                     type="button"
                     onClick={() => {
                       setSelectedConvId(conv.id);
+                      setMobileViewOpen(true);
                       if (conv.unreadCount > 0) {
                         markAsRead(conv);
                       }
                     }}
-                    className={`w-full p-3.5 text-left transition-all flex items-start gap-3 relative cursor-pointer ${isSelected
-                        ? "bg-[#F8F9FA] dark:bg-[#1A1D24] border-l-4 border-l-amber-500"
-                        : "hover:bg-[#F8F9FA]/80 dark:hover:bg-[#1A1D24]/60"
-                      }`}
+                    className={`w-full px-4 py-3 lg:p-3.5 text-left transition-colors flex items-center lg:items-start gap-3 relative cursor-pointer ${
+                      isSelected
+                        ? "bg-white dark:bg-[#121417] lg:bg-[#F8F9FA] lg:dark:bg-[#1A1D24] lg:border-l-4 lg:border-l-amber-500"
+                        : "hover:bg-[#F8F9FA]/80 dark:hover:bg-[#1A1D24]/60 active:bg-[#F3F4F7] dark:active:bg-[#1A1D24]"
+                    }`}
                   >
                     {/* Icono de Red / Canal */}
                     <ContactAvatar
                       name={conv.senderName}
                       avatarUrl={conv.senderAvatar}
                       channel={conv.channel}
-                      size="md"
+                      size="lg"
                     />
 
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-[#121417] dark:text-white truncate">
+                    <div className="min-w-0 flex-1 space-y-0.5 lg:space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold lg:font-bold text-[15px] lg:text-xs text-[#121417] dark:text-white truncate">
                           {conv.senderName}
                         </span>
-                        <span className="text-[10px] text-[#8C929D] shrink-0 font-medium">
-                          {formatTimeAgo(conv.lastMessageTime)}
+                        <span
+                          className={`text-xs lg:text-[10px] shrink-0 ${
+                            hasUnread
+                              ? "text-emerald-600 dark:text-emerald-400 font-semibold"
+                              : "text-[#8C929D] font-medium"
+                          }`}
+                        >
+                          {formatChatListTime(conv.lastMessageTime, now)}
                         </span>
                       </div>
 
-                      {/* Snippet de último mensaje */}
-                      <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] line-clamp-1 leading-normal mt-0.5">
-                        {conv.lastMessageText}
-                      </p>
+                      {/* Snippet de último mensaje + insignia móvil limpia en la misma línea */}
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[13px] lg:text-[11px] text-[#64748B] dark:text-[#94A3B8] line-clamp-1 leading-snug min-w-0">
+                          {conv.lastMessageText}
+                        </p>
+                        <div className="flex items-center gap-1.5 shrink-0 lg:hidden">
+                          {hasUnread ? (
+                            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-500 text-white text-[11px] font-bold flex items-center justify-center tabular-nums">
+                              {conv.unreadCount}
+                            </span>
+                          ) : sla ? (
+                            <span
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] tabular-nums font-semibold border ${sla.badgeCls}`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${sla.dotCls}`} />
+                              <span>{sla.timeStr}</span>
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
 
-                      {/* Una sola línea de estado: espera/respondido a la izquierda, asesor (y marca) a la derecha.
-                          El canal ya se ve en el ícono del avatar, así que no se repite como etiqueta. */}
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        {conv.waitingForReply && conv.lastInboundTime ? (
-                          (() => {
-                            const sla = formatSlaTimer(conv.lastInboundTime, now);
-                            return (
-                              <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] tabular-nums font-semibold border shrink-0 ${sla.badgeCls}`}
-                                title={`Tiempo de espera del cliente: ${sla.timeStr} (${sla.label})`}
-                              >
-                                <span className={`w-1.5 h-1.5 rounded-full ${sla.dotCls}`} />
-                                <Timer className="w-2.5 h-2.5 shrink-0" />
-                                <span>{sla.timeStr}</span>
-                              </span>
-                            );
-                          })()
+                      {/* Línea de estado detallada (Escritorio) */}
+                      <div className="hidden lg:flex items-center justify-between gap-2 pt-0.5">
+                        {sla ? (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] tabular-nums font-semibold border shrink-0 ${sla.badgeCls}`}
+                            title={`Tiempo de espera del cliente: ${sla.timeStr} (${sla.label})`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${sla.dotCls}`} />
+                            <Timer className="w-2.5 h-2.5 shrink-0" />
+                            <span>{sla.timeStr}</span>
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold shrink-0">
                             <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -1416,8 +1598,13 @@ function UnifiedInboxPageContent() {
                       </div>
                     </div>
 
-                    {conv.unreadCount > 0 && (
-                      <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0 mt-2" title="No leído" />
+                    {hasUnread && (
+                      <span
+                        className="hidden lg:inline-flex min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold items-center justify-center shrink-0 mt-1 tabular-nums"
+                        title="No leído"
+                      >
+                        {conv.unreadCount}
+                      </span>
                     )}
                   </button>
                 );
@@ -1429,21 +1616,36 @@ function UnifiedInboxPageContent() {
         {/* ========================================================= */}
         {/* COLUMNA DERECHA: CONVERSACIÓN & COMPOSER (8 cols)        */}
         {/* ========================================================= */}
-        <div className="lg:col-span-8 bg-white dark:bg-[#121417] rounded-[28px] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion flex flex-col overflow-hidden">
+        <div
+          className={`${
+            mobileViewOpen
+              ? "fixed inset-0 z-30 flex flex-col bg-white dark:bg-[#121417]"
+              : "hidden"
+          } lg:static lg:z-auto lg:flex lg:flex-col lg:col-span-8 lg:bg-white lg:dark:bg-[#121417] lg:rounded-[28px] lg:border lg:border-[#E2E5EB] lg:dark:border-[#1F242D] lg:shadow-orvion overflow-hidden`}
+        >
           {activeConversation ? (
             <>
               {/* Header Unificado, Limpio y Libre de Sobrecarga Visual */}
-              <div className="px-4 py-3 border-b border-[#E2E5EB] dark:border-[#1F242D] bg-white dark:bg-[#121417] flex flex-wrap items-center justify-between gap-3">
-                {/* Lado Izquierdo: Avatar, Nombre, Canal, Empresa y Cronómetro SLA */}
-                <div className="flex items-center gap-3 min-w-0">
+              <div className="px-3 lg:px-4 py-2.5 lg:py-3 border-b border-[#E2E5EB] dark:border-[#1F242D] bg-white dark:bg-[#121417] flex items-center justify-between gap-2 lg:gap-3">
+                {/* Lado Izquierdo: Volver (móvil), Avatar, Nombre, Teléfono y Cronómetro SLA */}
+                <div className="flex items-center gap-2 lg:gap-3 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setMobileViewOpen(false)}
+                    aria-label="Volver a la lista de chats"
+                    className="lg:hidden w-9 h-9 -ml-1 rounded-full flex items-center justify-center text-[#121417] dark:text-white hover:bg-[#F3F4F7] dark:hover:bg-[#1E2229] shrink-0 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
+
                   <ContactAvatar
                     name={activeConversation.senderName}
                     avatarUrl={activeConversation.senderAvatar}
                     channel={activeConversation.channel}
                     size="md"
                   />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
                       <h2 className="font-extrabold text-sm text-[#121417] dark:text-white truncate">
                         {activeConversation.senderName}
                       </h2>
@@ -1452,7 +1654,7 @@ function UnifiedInboxPageContent() {
                           const sla = formatSlaTimer(activeConversation.lastInboundTime, now);
                           return (
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] tabular-nums font-bold border ${sla.badgeCls}`}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] tabular-nums font-bold border shrink-0 ${sla.badgeCls}`}
                               title={`Tiempo de espera del cliente: ${sla.timeStr} (${sla.label})`}
                             >
                               <span className={`w-1.5 h-1.5 rounded-full ${sla.dotCls}`} />
@@ -1476,8 +1678,13 @@ function UnifiedInboxPageContent() {
                   </div>
                 </div>
 
-                {/* Lado Derecho: Asignación Comercial y Acciones Integradas */}
-                <div className="flex items-center gap-2 shrink-0">
+                {/* Menú contextual en móvil (siempre visible sin recortarse) */}
+                <div className="lg:hidden shrink-0">
+                  <ActionMenu items={headerMenuItems} />
+                </div>
+
+                {/* Lado Derecho (Escritorio): Asignación Comercial y Acciones Integradas */}
+                <div className="hidden lg:flex items-center gap-2 shrink-0">
                   {/* Selector Compacto de Asesor */}
                   <div className="flex items-center gap-1.5 bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-full px-2.5 py-1 text-xs">
                     <Users className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -1545,6 +1752,68 @@ function UnifiedInboxPageContent() {
                 </div>
               </div>
 
+              {/* Barra móvil de controles CRM (desplazable, nunca recortada) */}
+              <div className="lg:hidden px-3 py-2 border-b border-[#F1F3F5] dark:border-[#1F242D] bg-[#F8F9FA]/80 dark:bg-[#0E1013]/80 flex items-center gap-2 overflow-x-auto scrollbar-none">
+                <div className="flex items-center gap-1.5 bg-white dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-full px-2.5 py-1 text-xs shrink-0">
+                  <Users className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <select
+                    value={activeConversation.assignedAdvisorId ?? ""}
+                    disabled={assigning}
+                    onChange={(e) => handleAssignAdvisor(e.target.value ? e.target.value : null)}
+                    className="bg-transparent text-xs text-[#121417] dark:text-white font-semibold focus:outline-none cursor-pointer pr-1"
+                  >
+                    <option value="" className="dark:bg-[#121417]">Sin asignar</option>
+                    {visibleAdvisors.map((adv) => (
+                      <option key={adv.id} value={adv.id} className="dark:bg-[#121417]">
+                        {adv.name} {user?.id === adv.id ? "(Tú)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {activeConversation.leadId && (
+                  <div className="flex items-center gap-1.5 bg-white dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-full px-2.5 py-1 text-xs shrink-0">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        (activeConversation.leadStatus || "new") === "new"
+                          ? "bg-slate-400"
+                          : activeConversation.leadStatus === "contacted"
+                          ? "bg-blue-500"
+                          : activeConversation.leadStatus === "qualified"
+                          ? "bg-emerald-500"
+                          : activeConversation.leadStatus === "converted"
+                          ? "bg-amber-500"
+                          : "bg-rose-500"
+                      }`}
+                    />
+                    <select
+                      value={activeConversation.leadStatus || "new"}
+                      disabled={updatingStatus}
+                      onChange={(e) => handleUpdateLeadStatus(activeConversation.leadId!, e.target.value)}
+                      className="bg-transparent text-xs text-[#121417] dark:text-white font-semibold focus:outline-none cursor-pointer pr-1"
+                      title="Cambiar estado del prospecto en el CRM"
+                    >
+                      <option value="new" className="dark:bg-[#121417]">Nuevo</option>
+                      <option value="contacted" className="dark:bg-[#121417]">Contactado</option>
+                      <option value="qualified" className="dark:bg-[#121417]">Calificado</option>
+                      <option value="lost" className="dark:bg-[#121417]">Perdido</option>
+                    </select>
+                  </div>
+                )}
+
+                {user && !activeConversation.assignedAdvisorId && (
+                  <button
+                    type="button"
+                    disabled={assigning}
+                    onClick={() => handleAssignAdvisor(user.id)}
+                    className="px-2.5 py-1 rounded-full bg-white dark:bg-[#121417] text-[#121417] dark:text-white border border-[#E2E5EB] dark:border-[#2A2E37] font-bold text-xs flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Tomar</span>
+                  </button>
+                )}
+              </div>
+
               {/* Contexto de Publicación si es un Comentario Público */}
               {activeConversation.postContext && (
                 <div className="px-4 py-1.5 bg-amber-50/60 dark:bg-amber-950/30 border-b border-amber-200/50 dark:border-amber-800/30 flex items-center justify-between text-xs text-amber-950 dark:text-amber-200">
@@ -1560,7 +1829,7 @@ function UnifiedInboxPageContent() {
               )}
 
               {/* Historial de Mensajes / Chat Bubbles con Scroll */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-[#F8F9FA]/60 dark:bg-[#0E1013]/60 relative">
+              <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-3.5 space-y-3 bg-[#F8F9FA]/60 dark:bg-[#0E1013]/60 relative">
                 {loadingThread && activeConversation.messages.length === 0 ? (
                   <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-[#8C929D]">
                     <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
@@ -1576,10 +1845,10 @@ function UnifiedInboxPageContent() {
                         className={`flex flex-col ${isOutbound ? "items-end" : "items-start"}`}
                       >
                         <div className="text-[10px] text-[#8C929D] mb-1 px-1 font-semibold">
-                          {m.senderName} • {formatTimeAgo(m.createdAt)}
+                          {m.senderName} • {formatChatListTime(m.createdAt, now)}
                         </div>
                         <div
-                          className={`max-w-md sm:max-w-lg p-3.5 text-xs leading-relaxed shadow-orvion ${isOutbound
+                          className={`max-w-[84%] sm:max-w-lg p-3 sm:p-3.5 text-[13px] lg:text-xs leading-relaxed shadow-orvion ${isOutbound
                               ? "bg-[#121417] dark:bg-white text-white dark:text-[#121417] rounded-[22px] rounded-br-xs"
                               : "bg-white dark:bg-[#1A1D24] text-[#121417] dark:text-white border border-[#E2E5EB] dark:border-[#2A2E37] rounded-[22px] rounded-bl-xs"
                             }`}
@@ -1587,8 +1856,11 @@ function UnifiedInboxPageContent() {
                           {renderMessageContent(m.body, isOutbound)}
                         </div>
                         {isOutbound && m.status === "failed" && (
-                          <div className="text-[10px] text-red-600 dark:text-red-400 mt-1 px-1 font-semibold">
-                            No se envió
+                          <div className="max-w-[84%] sm:max-w-md text-right text-[10px] text-red-600 dark:text-red-400 mt-1 px-1 font-semibold leading-snug">
+                            <span>No se envió</span>
+                            {m.errorMessage && (
+                              <span className="block font-normal opacity-90">{m.errorMessage}</span>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1693,7 +1965,10 @@ function UnifiedInboxPageContent() {
               )}
 
               {/* Composer: Cuadro de Respuesta */}
-              <form onSubmit={handleSendReply} className="p-3 border-t border-[#E2E5EB] dark:border-[#1F242D] bg-white dark:bg-[#121417]">
+              <form
+                onSubmit={handleSendReply}
+                className="p-2.5 sm:p-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:pb-3 border-t border-[#E2E5EB] dark:border-[#1F242D] bg-white dark:bg-[#121417]"
+              >
                 {/* Barra de grabación de nota de voz */}
                 {voice.state !== "idle" && (
                   <div className="mb-2 p-2.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 flex items-center justify-between gap-3">
@@ -1785,10 +2060,14 @@ function UnifiedInboxPageContent() {
                   </div>
                 )}
 
-                <div className="text-[10px] text-[#8C929D] mb-1.5 text-right font-medium">Enter para enviar</div>
+                <div className="hidden lg:block text-[10px] text-[#8C929D] mb-1.5 text-right font-medium">Enter para enviar</div>
 
-                {/* Plantillas de Respuestas Rápidas Comerciales */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none text-[11px]">
+                {/* Plantillas de Respuestas Rápidas Comerciales: siempre visibles en escritorio, desplegables en móvil */}
+                <div
+                  className={`${
+                    showMobileQuickReplies ? "flex" : "hidden lg:flex"
+                  } items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none text-[11px]`}
+                >
                   <span className="text-[10px] font-bold text-[#8C929D] shrink-0 flex items-center gap-1 pl-0.5">
                     <Sparkles className="w-3 h-3 text-amber-500" /> Rápidas:
                   </span>
@@ -1796,8 +2075,11 @@ function UnifiedInboxPageContent() {
                     <button
                       key={qr.id}
                       type="button"
-                      onClick={() => setReplyText((prev) => (prev ? `${prev} ${qr.text}` : qr.text))}
-                      className="px-2.5 py-0.5 rounded-full bg-[#F3F4F7] dark:bg-[#1A1D24] hover:bg-amber-50 dark:hover:bg-amber-950/40 text-[#475467] dark:text-slate-300 hover:text-amber-900 dark:hover:text-amber-300 border border-[#E2E5EB] dark:border-[#2A2E37] hover:border-amber-400 shrink-0 font-medium transition-all cursor-pointer shadow-2xs"
+                      onClick={() => {
+                        setReplyText((prev) => (prev ? `${prev} ${qr.text}` : qr.text));
+                        setShowMobileQuickReplies(false);
+                      }}
+                      className="px-2.5 py-1 lg:py-0.5 rounded-full bg-[#F3F4F7] dark:bg-[#1A1D24] hover:bg-amber-50 dark:hover:bg-amber-950/40 text-[#475467] dark:text-slate-300 hover:text-amber-900 dark:hover:text-amber-300 border border-[#E2E5EB] dark:border-[#2A2E37] hover:border-amber-400 shrink-0 font-medium transition-all cursor-pointer shadow-2xs"
                       title={qr.text}
                     >
                       {qr.label}
@@ -1805,7 +2087,7 @@ function UnifiedInboxPageContent() {
                   ))}
                 </div>
 
-                <div className="flex items-end gap-2">
+                <div className="flex items-end gap-1.5 sm:gap-2">
                   <input
                     type="file"
                     ref={fileInputRef}
@@ -1817,10 +2099,25 @@ function UnifiedInboxPageContent() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={sending || attachedFile?.uploading}
-                    className="p-2.5 rounded-full border border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] hover:bg-[#E2E5EB] dark:hover:bg-[#2A2E37] text-[#64748B] dark:text-[#94A3B8] hover:text-[#121417] dark:hover:text-white transition-all h-[40px] w-[40px] shrink-0 flex items-center justify-center disabled:opacity-50 cursor-pointer shadow-2xs"
+                    className="rounded-full border border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] hover:bg-[#E2E5EB] dark:hover:bg-[#2A2E37] text-[#64748B] dark:text-[#94A3B8] hover:text-[#121417] dark:hover:text-white transition-all h-10 w-10 shrink-0 flex items-center justify-center disabled:opacity-50 cursor-pointer shadow-2xs"
                     title="Adjuntar fotografía o documento (PDF, Word, Excel, imagen)"
                   >
                     <Paperclip className="w-4 h-4" />
+                  </button>
+
+                  {/* Botón compacto de respuestas rápidas en móvil */}
+                  <button
+                    type="button"
+                    onClick={() => setShowMobileQuickReplies((open) => !open)}
+                    aria-label="Respuestas rápidas"
+                    title="Respuestas rápidas"
+                    className={`lg:hidden rounded-full border transition-all h-10 w-10 shrink-0 flex items-center justify-center cursor-pointer shadow-2xs ${
+                      showMobileQuickReplies
+                        ? "bg-amber-50 dark:bg-amber-950/40 border-amber-400 text-amber-600 dark:text-amber-300"
+                        : "border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] text-[#64748B] dark:text-[#94A3B8]"
+                    }`}
+                  >
+                    <Sparkles className="w-4 h-4" />
                   </button>
 
                   {/* Nota de voz: solo en WhatsApp; los demás canales no la admiten desde aquí. */}
@@ -1829,7 +2126,7 @@ function UnifiedInboxPageContent() {
                       type="button"
                       onClick={voice.start}
                       disabled={sending || voice.state !== "idle" || Boolean(attachedFile)}
-                      className="p-2.5 rounded-full border border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] hover:bg-[#E2E5EB] dark:hover:bg-[#2A2E37] text-[#64748B] dark:text-[#94A3B8] hover:text-[#121417] dark:hover:text-white transition-all h-[40px] w-[40px] shrink-0 flex items-center justify-center disabled:opacity-50 cursor-pointer shadow-2xs"
+                      className="rounded-full border border-[#E2E5EB] dark:border-[#2A2E37] bg-[#F8F9FA] dark:bg-[#1A1D24] hover:bg-[#E2E5EB] dark:hover:bg-[#2A2E37] text-[#64748B] dark:text-[#94A3B8] hover:text-[#121417] dark:hover:text-white transition-all h-10 w-10 shrink-0 flex items-center justify-center disabled:opacity-50 cursor-pointer shadow-2xs"
                       title="Grabar una nota de voz"
                     >
                       <Mic className="w-4 h-4" />
@@ -1837,7 +2134,7 @@ function UnifiedInboxPageContent() {
                   )}
 
                   <textarea
-                    rows={2}
+                    rows={1}
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
                     onKeyDown={(e) => {
@@ -1846,8 +2143,8 @@ function UnifiedInboxPageContent() {
                         handleSendReply();
                       }
                     }}
-                    placeholder={`Escribe un mensaje para ${activeConversation.senderName}...`}
-                    className="flex-1 bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-2xl p-2.5 text-xs text-[#121417] dark:text-white placeholder-[#8C929D] focus:outline-none focus:border-amber-500 focus:bg-white dark:focus:bg-[#121417] resize-none transition-all"
+                    placeholder="Escribe un mensaje..."
+                    className="flex-1 bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-2xl px-3.5 py-2.5 lg:p-2.5 min-h-[40px] lg:min-h-[52px] max-h-28 text-base lg:text-xs text-[#121417] dark:text-white placeholder-[#8C929D] focus:outline-none focus:border-amber-500 focus:bg-white dark:focus:bg-[#121417] resize-none transition-all leading-snug"
                   />
 
                   <button
@@ -1858,10 +2155,11 @@ function UnifiedInboxPageContent() {
                       attachedFile?.uploading ||
                       (!replyText.trim() && !attachedFile?.uploadedUrl)
                     }
-                    className="btn-black-gold rounded-full px-5 py-2 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 transition-all h-[40px] shrink-0 shadow-orvion cursor-pointer"
+                    aria-label={sending ? "Enviando..." : "Enviar"}
+                    className="btn-black-gold rounded-full w-10 h-10 sm:w-auto sm:px-5 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all shrink-0 shadow-orvion cursor-pointer"
                   >
-                    <Send className={`w-3.5 h-3.5 text-amber-400 ${sending ? "animate-pulse" : ""}`} />
-                    <span>{sending ? "Enviando..." : "Enviar"}</span>
+                    <Send className={`w-4 h-4 sm:w-3.5 sm:h-3.5 text-amber-400 ${sending ? "animate-pulse" : ""}`} />
+                    <span className="hidden sm:inline">{sending ? "Enviando..." : "Enviar"}</span>
                   </button>
                 </div>
               </form>

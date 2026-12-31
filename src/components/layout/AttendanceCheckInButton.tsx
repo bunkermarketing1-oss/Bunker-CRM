@@ -35,7 +35,7 @@ export function AttendanceCheckInButton() {
         <button
           type="button"
           onClick={() => checkIn()}
-          className="flex items-center gap-2 h-9 px-3.5 rounded-full bg-white dark:bg-[#1A1D24] hover:bg-[#F3F4F7] dark:hover:bg-[#202530] border border-[#E2E5EB] dark:border-[#2A2E37] text-xs font-semibold text-[#121417] dark:text-white transition-all shadow-xs cursor-pointer group"
+          className="flex items-center gap-1.5 sm:gap-2 h-9 px-2.5 sm:px-3.5 rounded-full bg-white dark:bg-[#1A1D24] hover:bg-[#F3F4F7] dark:hover:bg-[#202530] border border-[#E2E5EB] dark:border-[#2A2E37] text-xs font-semibold text-[#121417] dark:text-white transition-all shadow-xs cursor-pointer group"
           title="Iniciar turno comercial de atención"
         >
           <span className="w-2 h-2 rounded-full bg-[#8C929D] group-hover:bg-amber-400 transition-colors" />
@@ -46,14 +46,14 @@ export function AttendanceCheckInButton() {
         <button
           type="button"
           onClick={() => setShowConfirm((prev) => !prev)}
-          className="flex items-center gap-2 h-9 px-3.5 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-xs font-black text-[#121417] transition-all shadow-orvion cursor-pointer"
+          className="flex items-center gap-1.5 sm:gap-2 h-9 px-2.5 sm:px-3.5 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-xs font-black text-[#121417] transition-all shadow-orvion cursor-pointer"
           title="Estás en turno activo. Clic para registrar salida."
         >
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#121417] opacity-75" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-[#121417]" />
           </span>
-          <span className="text-[11px] font-black">En Turno</span>
+          <span className="text-[11px] font-black hidden sm:inline">En Turno</span>
           <span className="tabular-nums text-[10px] bg-[#121417] text-white px-2 py-0.5 rounded-full">
             {liveClock}
           </span>

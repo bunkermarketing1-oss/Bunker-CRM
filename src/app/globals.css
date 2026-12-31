@@ -398,3 +398,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .cc-body, .cc-bells, .cc-shadow, .cc-minute, .cc-hour, .cc-ring-lines { animation: none; }
 }
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import MobileBottomNav from "./MobileBottomNav";
 import CommandPalette from "./CommandPalette";
 import { OWNER_ONLY_ROUTES, navigationFor } from "./navigation";
 import AiAssistantModal from "@/components/modals/AiAssistantModal";
@@ -21,6 +22,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const isClient = Boolean(user?.isClientUser);
   const pathname = usePathname();
   const router = useRouter();
+  const isInboxRoute = Boolean(pathname?.startsWith(ROUTES.INBOX));
 
   // Un vendedor no entra a las secciones del dueño aunque escriba la dirección: vuelve al inicio.
   // (La API tampoco le entrega esos datos; esto solo evita mostrarle una pantalla vacía.)
@@ -53,7 +55,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex-1 min-w-0 lg:ml-64 flex flex-col min-h-screen">
         <Topbar onOpenMenu={() => setIsMenuOpen(true)} onOpenSearch={() => setIsSearchOpen(true)} />
-        <main className="flex-1 mt-16 p-4 sm:p-6 lg:p-8 max-w-[1500px] w-full mx-auto">{isSellerOnOwnerRoute ? null : children}</main>
+        <main
+          className={`flex-1 mt-16 max-w-[1500px] w-full mx-auto ${
+            isInboxRoute
+              ? "p-0 pb-16 lg:p-8 lg:pb-8"
+              : "p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8"
+          }`}
+        >
+          {isSellerOnOwnerRoute ? null : children}
+        </main>
+        <MobileBottomNav onOpenMenu={() => setIsMenuOpen(true)} />
       </div>
 
       <CommandPalette

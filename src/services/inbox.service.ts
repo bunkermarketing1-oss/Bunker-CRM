@@ -333,6 +333,7 @@ export async function getInboxConversations(
       createdAt: msg.createdAt.toISOString(),
       direction: msg.direction === MESSAGE_DIRECTION.INBOUND ? "inbound" : "outbound",
       status: msg.status,
+      errorMessage: msg.errorMessage,
       channel: msg.channel,
     });
   }
@@ -450,6 +451,7 @@ export async function getInboxConversations(
             createdAt: msg.createdAt.toISOString(),
             direction: msg.direction === MESSAGE_DIRECTION.INBOUND ? "inbound" : "outbound",
             status: msg.status,
+            errorMessage: msg.errorMessage,
             channel: msg.channel,
           });
         }
@@ -595,6 +597,7 @@ export async function getConversationThread({
     createdAt: m.createdAt.toISOString(),
     direction: m.direction === MESSAGE_DIRECTION.INBOUND ? "inbound" : "outbound",
     status: m.status,
+    errorMessage: m.errorMessage,
     channel: m.channel,
   }));
 }

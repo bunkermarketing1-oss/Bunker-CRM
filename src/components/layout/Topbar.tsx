@@ -157,25 +157,38 @@ export default function Topbar({ onOpenMenu, onOpenSearch }: TopbarProps) {
   const breadcrumbs = getBreadcrumbs(pathname || "/");
 
   return (
-    <header className="h-16 bg-white/95 dark:bg-[#121417]/95 backdrop-blur-md border-b border-[#E2E5EB] dark:border-[#1F242D] fixed top-0 right-0 left-0 lg:left-64 z-20 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 transition-colors">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="h-16 bg-white/95 dark:bg-[#121417]/95 backdrop-blur-md border-b border-[#E2E5EB] dark:border-[#1F242D] fixed top-0 right-0 left-0 lg:left-64 z-20 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3 transition-colors">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
         <button
           type="button"
           onClick={onOpenMenu}
           aria-label="Abrir menú"
-          className="lg:hidden w-9 h-9 rounded-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] flex items-center justify-center text-[#121417] dark:text-white flex-shrink-0"
+          className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] flex items-center justify-center text-[#121417] dark:text-white flex-shrink-0"
         >
           <Menu className="w-4 h-4" />
         </button>
 
-        {/* Miga de pan en el Header (Topbar) */}
-        <nav aria-label="Miga de pan" className="flex items-center gap-2 text-xs sm:text-sm">
+        {/* Marca compacta en móvil: evita que la miga de pan se monte sobre los botones */}
+        <Link
+          href={ROUTES.DASHBOARD}
+          className="sm:hidden flex items-center gap-1.5 min-w-0 shrink"
+        >
+          <span className="font-black text-base tracking-tight text-[#121417] dark:text-white leading-none">
+            Bunker
+          </span>
+          <span className="hidden min-[380px]:inline-flex px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold tracking-wide text-amber-700 dark:text-amber-300 uppercase shrink-0">
+            CRM
+          </span>
+        </Link>
+
+        {/* Miga de pan en el Header (tablet y escritorio) */}
+        <nav aria-label="Miga de pan" className="hidden sm:flex items-center gap-2 text-xs sm:text-sm min-w-0 flex-1 overflow-hidden">
           {breadcrumbs.map((crumb, idx) => {
             const isLast = idx === breadcrumbs.length - 1;
             return (
               <React.Fragment key={crumb.label + idx}>
                 {idx > 0 && (
-                  <span className="text-[#8C929D] dark:text-[#64748B] font-light select-none">/</span>
+                  <span className="text-[#8C929D] dark:text-[#64748B] font-light select-none shrink-0">/</span>
                 )}
                 {crumb.href && !isLast ? (
                   <Link
@@ -212,12 +225,12 @@ export default function Topbar({ onOpenMenu, onOpenSearch }: TopbarProps) {
         <kbd className="text-[10px] tabular-nums bg-white dark:bg-[#121417] px-2 py-0.5 rounded-full border border-[#E2E5EB] dark:border-[#2A2E37] text-[#475467] dark:text-[#94A3B8]">{isMac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
 
-      <div className="flex items-center gap-2 flex-shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
         <button
           type="button"
           onClick={onOpenSearch}
           aria-label="Buscar"
-          className="md:hidden w-9 h-9 rounded-full bg-white dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] flex items-center justify-center text-[#121417] dark:text-white"
+          className="md:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] flex items-center justify-center text-[#121417] dark:text-white"
         >
           <Search className="w-4 h-4" />
         </button>
@@ -227,7 +240,7 @@ export default function Topbar({ onOpenMenu, onOpenSearch }: TopbarProps) {
           onClick={toggleTheme}
           title={theme === "dark" ? t("topbar.light_mode", "Modo Claro") : t("topbar.dark_mode", "Modo Oscuro")}
           aria-label="Cambiar tema"
-          className="w-9 h-9 rounded-full bg-white dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] flex items-center justify-center hover:bg-[#F8F9FA] dark:hover:bg-[#202530] transition-colors"
+          className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] flex items-center justify-center hover:bg-[#F8F9FA] dark:hover:bg-[#202530] transition-colors"
         >
           {theme === "dark" ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-[#667085]" />}
         </button>
@@ -246,7 +259,7 @@ export default function Topbar({ onOpenMenu, onOpenSearch }: TopbarProps) {
         {showRegisterLead && (
           <Link
             href={ROUTES.LEADS}
-            className="rounded-full h-9 px-4 bg-white dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] hover:bg-[#F8F9FA] dark:hover:bg-[#202530] text-[#121417] dark:text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
+            className="hidden sm:flex rounded-full h-9 px-4 bg-white dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] hover:bg-[#F8F9FA] dark:hover:bg-[#202530] text-[#121417] dark:text-white text-xs font-bold items-center gap-1.5 transition-colors"
             aria-label={t("topbar.register_lead", "+ Registrar Lead")}
           >
             <Plus className="w-3.5 h-3.5 text-amber-500" />

@@ -15,6 +15,7 @@ export interface ConversationMessage {
   createdAt: string;
   direction: "inbound" | "outbound";
   status?: string;
+  errorMessage?: string | null;
   channel?: string;
 }
 

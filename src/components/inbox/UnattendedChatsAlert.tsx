@@ -18,7 +18,7 @@ export function UnattendedChatsAlert({ chats, onOpenOldest, onSilence }: Unatten
   return (
     <div
       role="alert"
-      className="fixed bottom-5 right-5 z-40 w-[300px] max-w-[calc(100vw-2.5rem)] flex items-center gap-3 pl-2 pr-3 py-3 rounded-[24px] bg-white dark:bg-[#121417] border border-rose-200 dark:border-rose-900/60 shadow-2xl"
+      className="fixed bottom-20 lg:bottom-5 right-3 lg:right-5 z-40 w-[300px] max-w-[calc(100vw-1.5rem)] flex items-center gap-3 pl-2 pr-3 py-3 rounded-[24px] bg-white dark:bg-[#121417] border border-rose-200 dark:border-rose-900/60 shadow-2xl"
     >
       <div className="shrink-0 -my-2">
         <CartoonAlarmClock size={68} />
