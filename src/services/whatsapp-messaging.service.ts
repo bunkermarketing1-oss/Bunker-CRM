@@ -13,9 +13,17 @@ import {
 import { storeInboxMedia } from "@/services/inbox-media.service";
 import { getLeadAvatarUrl } from "@/lib/avatar";
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from "@/lib/constants/integrations";
-import { MESSAGE_CHANNEL, MESSAGE_DIRECTION, MESSAGE_STATUS, type MessageStatus } from "@/lib/constants/messaging";
+import {
+  MESSAGE_CHANNEL,
+  MESSAGE_DIRECTION,
+  MESSAGE_GENERATED_BY,
+  MESSAGE_STATUS,
+  type MessageGeneratedBy,
+  type MessageStatus,
+} from "@/lib/constants/messaging";
 import { ACTIVITY_TYPE, LEAD_SOURCE, LEAD_STATUS } from "@/lib/constants/crm";
 import { assignLeadRoundRobin } from "@/services/round-robin.service";
+import { replyToInboundChannelMessageWithAi } from "@/services/ai-reply.service";
 
 export interface WhatsAppCredentials {
   phoneNumberId: string;
@@ -115,6 +123,7 @@ export interface SendWhatsAppOutboundParams {
   recipient: string;
   body: string;
   mediaUrl?: string | null;
+  generatedBy?: MessageGeneratedBy | null;
 }
 
 /**
@@ -128,6 +137,7 @@ export async function sendWhatsAppOutboundMessage({
   recipient,
   body,
   mediaUrl,
+  generatedBy,
 }: SendWhatsAppOutboundParams): Promise<{ success: boolean; message: { id: string; createdAt: Date }; error?: string }> {
   const credentials = await resolveWhatsAppCredentials(organizationId, clientId);
 
@@ -194,6 +204,7 @@ export async function sendWhatsAppOutboundMessage({
       providerMsgId,
       status,
       errorMessage,
+      generatedBy: generatedBy || null,
       isDemo: !credentials,
     },
     select: { id: true, createdAt: true },
@@ -201,13 +212,19 @@ export async function sendWhatsAppOutboundMessage({
 
   // Registrar Activity en el timeline del lead
   if (leadId) {
+    const aiTitle =
+      generatedBy === MESSAGE_GENERATED_BY.AI
+        ? "WhatsApp · Respuesta automática de IA"
+        : generatedBy === MESSAGE_GENERATED_BY.AI_HANDOFF
+        ? "WhatsApp · Mensaje automático de traspaso a asesor"
+        : `WhatsApp Saliente · ${status === MESSAGE_STATUS.SENT || status === MESSAGE_STATUS.DELIVERED ? "Enviado" : "Pendiente"}`;
     await prisma.activity.create({
       data: {
         leadId,
         clientId: clientId || null,
         userId: userId || null,
         type: ACTIVITY_TYPE.WHATSAPP,
-        title: `WhatsApp Saliente · ${status === MESSAGE_STATUS.SENT || status === MESSAGE_STATUS.DELIVERED ? "Enviado" : "Pendiente"}`,
+        title: aiTitle,
         description: body,
         outcome: status === MESSAGE_STATUS.FAILED ? "missed" : "completed",
       },
@@ -504,10 +521,11 @@ export async function processWhatsAppWebhook(payload: Record<string, unknown>): 
         });
 
         // 6. Registrar Activity en el lead
+        const effectiveClientId = lead.clientId || clientId;
         await prisma.activity.create({
           data: {
             leadId: lead.id,
-            clientId: lead.clientId || clientId,
+            clientId: effectiveClientId,
             userId: lead.ownerId,
             type: ACTIVITY_TYPE.WHATSAPP,
             title: `Mensaje WhatsApp Entrante de ${senderName}`,
@@ -515,6 +533,31 @@ export async function processWhatsAppWebhook(payload: Record<string, unknown>): 
             outcome: "completed",
           },
         });
+
+        // 7. Asistente IA omnicanal: contesta solo si la marca lo activó y está fuera de horario o sin asesores en turno.
+        if (effectiveClientId) {
+          await replyToInboundChannelMessageWithAi({
+            channel: MESSAGE_CHANNEL.WHATSAPP,
+            organizationId,
+            clientId: effectiveClientId,
+            leadId: lead.id,
+            recipient: normalizedPhone,
+            body: textBody,
+            sendMessage: async (draft) => {
+              const res = await sendWhatsAppOutboundMessage({
+                organizationId,
+                clientId: effectiveClientId,
+                leadId: lead.id,
+                recipient: normalizedPhone,
+                body: draft.body,
+                generatedBy: draft.generatedBy,
+              });
+              return res.success;
+            },
+          }).catch((err) => {
+            console.error("Asistente IA (WhatsApp) falló sin afectar el webhook:", err);
+          });
+        }
 
         processed++;
       }

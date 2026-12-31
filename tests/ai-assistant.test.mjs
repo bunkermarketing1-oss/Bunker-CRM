@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isValidTimeZone, isWithinBusinessHours, localWeekdayAndMinutes, parseTimeOfDay } from "../src/lib/ai-assistant/business-hours.ts";
 import { buildAiReplyMessages, redactContactData, sanitizeAiReply } from "../src/lib/ai-assistant/prompt.ts";
-import { aiReplySkipReason } from "../src/lib/ai-assistant/reply-guards.ts";
+import { aiReplySkipReason, isAdvisorConsideredOnline, isNonTextMediaPlaceholder } from "../src/lib/ai-assistant/reply-guards.ts";
 import { AI_REPLY_MAX_LENGTH, AI_REPLY_SKIP_REASON, DEFAULT_BUSINESS_HOURS } from "../src/lib/constants/ai-assistant.ts";
 
 // ---------------------------------------------------------------------------
@@ -209,4 +209,63 @@ test("the per-conversation cap stops a lead from chatting indefinitely with the 
 
 test("an empty inbound SMS (e.g. only an image) is not answered", () => {
   assert.equal(skip({ body: "  " }), AI_REPLY_SKIP_REASON.EMPTY_BODY);
+});
+
+test("within business hours, AI steps in when no advisor is online", () => {
+  assert.equal(skip({ withinBusinessHours: true, hasOnlineAdvisor: true }), AI_REPLY_SKIP_REASON.BUSINESS_HOURS);
+  assert.equal(skip({ withinBusinessHours: true, hasOnlineAdvisor: false }), null);
+});
+
+test("media-only placeholders without text are skipped while captions with text are answered", () => {
+  assert.equal(isNonTextMediaPlaceholder("[Foto enviada por WhatsApp]\nhttps://example.com/a.jpg"), true);
+  assert.equal(isNonTextMediaPlaceholder("[Sticker enviado por WhatsApp]"), true);
+  assert.equal(isNonTextMediaPlaceholder("[Foto de WhatsApp: ¿cuánto cuesta?]"), false);
+  assert.equal(skip({ body: "[Mensaje multimedia]" }), AI_REPLY_SKIP_REASON.MEDIA_ONLY);
+  assert.equal(skip({ body: "[Foto de WhatsApp: ¿cuánto cuesta?]" }), null);
+});
+
+test("advisor presence respects explicit check-in, check-out, and recent activity", () => {
+  const now = new Date("2026-12-31T16:00:00Z");
+  const idleMs = 30 * 60 * 1000;
+  assert.equal(isAdvisorConsideredOnline({ isCheckedIn: true, isCheckedOut: false, lastActivityAt: null, now, idleMs }), true);
+  assert.equal(
+    isAdvisorConsideredOnline({
+      isCheckedIn: false,
+      isCheckedOut: true,
+      lastActivityAt: new Date("2026-12-31T15:58:00Z"),
+      now,
+      idleMs,
+    }),
+    false
+  );
+  assert.equal(
+    isAdvisorConsideredOnline({
+      isCheckedIn: false,
+      isCheckedOut: false,
+      lastActivityAt: new Date("2026-12-31T15:50:00Z"),
+      now,
+      idleMs,
+    }),
+    true
+  );
+  assert.equal(
+    isAdvisorConsideredOnline({
+      isCheckedIn: false,
+      isCheckedOut: false,
+      lastActivityAt: new Date("2026-12-31T15:00:00Z"),
+      now,
+      idleMs,
+    }),
+    false
+  );
+});
+
+test("channel label and offline trigger mode customize the system prompt", () => {
+  const [system] = buildAiReplyMessages({
+    ...promptInput,
+    channelLabel: "WhatsApp",
+    triggerMode: "offline",
+  });
+  assert.match(system.content, /asistente por WhatsApp/);
+  assert.match(system.content, /ningún asesor está en línea/);
 });

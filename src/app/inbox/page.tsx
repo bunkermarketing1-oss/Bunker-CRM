@@ -1711,8 +1711,13 @@ function UnifiedInboxPageContent() {
                         key={m.id}
                         className={`flex flex-col ${isOutbound ? "items-end" : "items-start"}`}
                       >
-                        <div className="text-[10px] text-[#8C929D] mb-1 px-1 font-semibold">
-                          {m.senderName} • {formatChatListTime(m.createdAt, now)}
+                        <div className="text-[10px] text-[#8C929D] mb-1 px-1 font-semibold flex items-center gap-1.5">
+                          {m.generatedBy && (
+                            <span className="inline-flex items-center px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[9px] font-bold">
+                              IA
+                            </span>
+                          )}
+                          <span>{m.senderName} • {formatChatListTime(m.createdAt, now)}</span>
                         </div>
                         <div
                           className={`max-w-[84%] sm:max-w-lg p-3 sm:p-3.5 text-[13px] lg:text-xs leading-relaxed shadow-orvion ${isOutbound

@@ -61,7 +61,7 @@ export function AiAssistantForm({ settings, onSave }: AiAssistantFormProps) {
     <form onSubmit={handleSubmit} className="space-y-4">
       <label className="flex items-center gap-2 text-xs font-semibold text-[#1F1E1D]">
         <input type="checkbox" checked={draft.isEnabled} onChange={(e) => set("isEnabled", e.target.checked)} />
-        Responder con IA los SMS que lleguen fuera del horario de atención
+        Activar agente de IA en WhatsApp, Instagram, Messenger y SMS (fuera de horario o sin asesores en línea)
       </label>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -70,7 +70,9 @@ export function AiAssistantForm({ settings, onSave }: AiAssistantFormProps) {
             <input value={draft.timezone} onChange={(e) => set("timezone", e.target.value)} className={inputClass} />
           </Field>
           <fieldset>
-            <legend className="block text-xs font-medium text-[#4D4C48] mb-1.5">Horario de atención (dentro de él responden los asesores)</legend>
+            <legend className="block text-xs font-medium text-[#4D4C48] mb-1.5">
+              Horario de atención (dentro de él atienden los asesores en turno; si todos están fuera de línea responde la IA)
+            </legend>
             <BusinessHoursEditor value={draft.businessHours} onChange={(next) => set("businessHours", next)} />
           </fieldset>
           <Field label="Máximo de respuestas automáticas por conversación (24 h)">

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ACTIVITY_TYPE } from "@/lib/constants/crm";
 import { ACCOUNT_TYPE, ACCOUNT_STATUS } from "@/lib/constants/integrations";
-import { MESSAGE_CHANNEL, MESSAGE_DIRECTION, MESSAGE_STATUS } from "@/lib/constants/messaging";
+import { MESSAGE_CHANNEL, MESSAGE_DIRECTION, MESSAGE_GENERATED_BY, MESSAGE_STATUS } from "@/lib/constants/messaging";
 import { sendCommentReply } from "@/services/social-comments.service";
 import { isCommentOriginText } from "@/lib/comment-origin";
 import { conversationMatchesChannel } from "@/lib/inbox-merge";
@@ -18,6 +18,16 @@ import type {
   AdvisorOption,
 } from "@/types/inbox";
 import type { Prisma } from "@prisma/client";
+
+function outboundSenderLabel(generatedBy?: string | null): string {
+  if (generatedBy === MESSAGE_GENERATED_BY.AI) return "Asistente IA";
+  if (generatedBy === MESSAGE_GENERATED_BY.AI_HANDOFF) return "Asistente IA · traspaso";
+  return "Tú (Asesor)";
+}
+
+function outboundPreviewPrefix(generatedBy?: string | null): string {
+  return generatedBy ? "IA" : "Tú";
+}
 
 /** Traduce el rechazo de Meta a una causa probable y qué hacer (regla: decir con franqueza qué pasa y cómo arreglarlo). */
 function explainWhatsAppSendError(raw?: string): string {
@@ -299,7 +309,10 @@ export async function getInboxConversations(
         unreadCount: 0,
         waitingForReply: false,
         lastInboundTime: null,
-        lastMessageText: msg.direction === MESSAGE_DIRECTION.OUTBOUND ? `Tú: ${msg.body}` : msg.body,
+        lastMessageText:
+          msg.direction === MESSAGE_DIRECTION.OUTBOUND
+            ? `${outboundPreviewPrefix(msg.generatedBy)}: ${msg.body}`
+            : msg.body,
         lastMessageTime: msg.createdAt.toISOString(),
         leadId: msg.lead?.id || null,
         leadStatus: msg.lead?.status || "new",
@@ -312,7 +325,10 @@ export async function getInboxConversations(
     }
 
     const conv = dbConvMap.get(convKey)!;
-    conv.lastMessageText = msg.direction === MESSAGE_DIRECTION.OUTBOUND ? `Tú: ${msg.body}` : msg.body;
+    conv.lastMessageText =
+      msg.direction === MESSAGE_DIRECTION.OUTBOUND
+        ? `${outboundPreviewPrefix(msg.generatedBy)}: ${msg.body}`
+        : msg.body;
     conv.lastMessageTime = msg.createdAt.toISOString();
     if (msg.lead?.avatarUrl && !conv.senderAvatar) {
       conv.senderAvatar = msg.lead.avatarUrl;
@@ -328,12 +344,13 @@ export async function getInboxConversations(
     }
     conv.messages.push({
       id: msg.id,
-      senderName: msg.direction === MESSAGE_DIRECTION.INBOUND ? sender : "Tú (Asesor)",
+      senderName: msg.direction === MESSAGE_DIRECTION.INBOUND ? sender : outboundSenderLabel(msg.generatedBy),
       body: msg.body,
       createdAt: msg.createdAt.toISOString(),
       direction: msg.direction === MESSAGE_DIRECTION.INBOUND ? "inbound" : "outbound",
       status: msg.status,
       errorMessage: msg.errorMessage,
+      generatedBy: msg.generatedBy ?? null,
       channel: msg.channel,
     });
   }
@@ -417,7 +434,10 @@ export async function getInboxConversations(
               unreadCount: 0,
               waitingForReply: false,
               lastInboundTime: null,
-              lastMessageText: msg.direction === MESSAGE_DIRECTION.OUTBOUND ? `Tú: ${msg.body}` : msg.body,
+              lastMessageText:
+          msg.direction === MESSAGE_DIRECTION.OUTBOUND
+            ? `${outboundPreviewPrefix(msg.generatedBy)}: ${msg.body}`
+            : msg.body,
               lastMessageTime: msg.createdAt.toISOString(),
               leadId: msg.lead?.id || null,
               leadStatus: msg.lead?.status || "new",
@@ -430,7 +450,10 @@ export async function getInboxConversations(
           }
 
           const conv = olderConvMap.get(convKey)!;
-          conv.lastMessageText = msg.direction === MESSAGE_DIRECTION.OUTBOUND ? `Tú: ${msg.body}` : msg.body;
+          conv.lastMessageText =
+            msg.direction === MESSAGE_DIRECTION.OUTBOUND
+              ? `${outboundPreviewPrefix(msg.generatedBy)}: ${msg.body}`
+              : msg.body;
           conv.lastMessageTime = msg.createdAt.toISOString();
           if (msg.lead?.avatarUrl && !conv.senderAvatar) {
             conv.senderAvatar = msg.lead.avatarUrl;
@@ -446,12 +469,13 @@ export async function getInboxConversations(
           }
           conv.messages.push({
             id: msg.id,
-            senderName: msg.direction === MESSAGE_DIRECTION.INBOUND ? sender : "Tú (Asesor)",
+            senderName: msg.direction === MESSAGE_DIRECTION.INBOUND ? sender : outboundSenderLabel(msg.generatedBy),
             body: msg.body,
             createdAt: msg.createdAt.toISOString(),
             direction: msg.direction === MESSAGE_DIRECTION.INBOUND ? "inbound" : "outbound",
             status: msg.status,
             errorMessage: msg.errorMessage,
+            generatedBy: msg.generatedBy ?? null,
             channel: msg.channel,
           });
         }
@@ -592,12 +616,13 @@ export async function getConversationThread({
 
   return messages.map((m) => ({
     id: m.id,
-    senderName: m.direction === MESSAGE_DIRECTION.INBOUND ? (m.lead?.name || m.recipient) : "Tú (Asesor)",
+    senderName: m.direction === MESSAGE_DIRECTION.INBOUND ? (m.lead?.name || m.recipient) : outboundSenderLabel(m.generatedBy),
     body: m.body,
     createdAt: m.createdAt.toISOString(),
     direction: m.direction === MESSAGE_DIRECTION.INBOUND ? "inbound" : "outbound",
     status: m.status,
     errorMessage: m.errorMessage,
+    generatedBy: m.generatedBy ?? null,
     channel: m.channel,
   }));
 }

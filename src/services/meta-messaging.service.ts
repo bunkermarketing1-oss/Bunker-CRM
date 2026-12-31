@@ -8,8 +8,15 @@ import {
   type MetaMessagingItem,
 } from "@/lib/integrations/meta";
 import { ACCOUNT_STATUS, ACCOUNT_TYPE } from "@/lib/constants/integrations";
-import { MESSAGE_CHANNEL, MESSAGE_DIRECTION, MESSAGE_STATUS, type MessageChannel } from "@/lib/constants/messaging";
-import { LEAD_SOURCE, LEAD_STATUS } from "@/lib/constants/crm";
+import {
+  MESSAGE_CHANNEL,
+  MESSAGE_DIRECTION,
+  MESSAGE_GENERATED_BY,
+  MESSAGE_STATUS,
+  type MessageChannel,
+  type MessageGeneratedBy,
+} from "@/lib/constants/messaging";
+import { ACTIVITY_OUTCOME, ACTIVITY_TYPE, LEAD_SOURCE, LEAD_STATUS } from "@/lib/constants/crm";
 import { getLeadAvatarUrl } from "@/lib/avatar";
 import { isMetaCdnMediaUrl } from "@/lib/inbox-media-url";
 import {
@@ -19,6 +26,7 @@ import {
   isMetaPlaceholderBody,
 } from "@/lib/meta-attachments";
 import { storeInboxMedia } from "@/services/inbox-media.service";
+import { replyToInboundChannelMessageWithAi } from "@/services/ai-reply.service";
 
 const META_MEDIA_DOWNLOAD_TIMEOUT_MS = 10_000;
 const META_MEDIA_MAX_BYTES = 20 * 1024 * 1024; // 20 MB
@@ -356,10 +364,11 @@ async function handleSingleMessagingItem(
   }
 
   // 2. Registrar el mensaje en la tabla Message
+  const effectiveClientId = connectedAccount.clientId || lead?.clientId || null;
   await prisma.message.create({
     data: {
       organizationId: connectedAccount.organizationId,
-      clientId: connectedAccount.clientId || lead?.clientId || null,
+      clientId: effectiveClientId,
       leadId: lead?.id || null,
       channel,
       direction: isEcho ? MESSAGE_DIRECTION.OUTBOUND : MESSAGE_DIRECTION.INBOUND,
@@ -369,6 +378,57 @@ async function handleSingleMessagingItem(
       status: isEcho ? MESSAGE_STATUS.SENT : MESSAGE_STATUS.DELIVERED,
     },
   });
+
+  // 3. Asistente IA omnicanal (solo para mensajes entrantes en tiempo real, nunca ecos ni sincronizaciones)
+  if (
+    !isEcho &&
+    lead &&
+    effectiveClientId &&
+    (channel === MESSAGE_CHANNEL.INSTAGRAM || channel === MESSAGE_CHANNEL.MESSENGER)
+  ) {
+    const metaChannel: "instagram" | "messenger" =
+      channel === MESSAGE_CHANNEL.INSTAGRAM ? "instagram" : "messenger";
+    await replyToInboundChannelMessageWithAi({
+      channel,
+      organizationId: connectedAccount.organizationId,
+      clientId: effectiveClientId,
+      leadId: lead.id,
+      recipient: leadExternalId,
+      body: bodyText,
+      sendMessage: async (draft) => {
+        try {
+          await sendMetaOutboundReply({
+            organizationId: connectedAccount.organizationId,
+            targetClientId: effectiveClientId,
+            leadId: lead.id,
+            recipient: leadExternalId,
+            channel: metaChannel,
+            body: draft.body,
+            generatedBy: draft.generatedBy,
+          });
+          await prisma.activity.create({
+            data: {
+              clientId: effectiveClientId,
+              leadId: lead.id,
+              type: isInstagram ? ACTIVITY_TYPE.INSTAGRAM : ACTIVITY_TYPE.MESSENGER,
+              title:
+                draft.generatedBy === MESSAGE_GENERATED_BY.AI
+                  ? `${isInstagram ? "Instagram" : "Messenger"} · Respuesta automática de IA`
+                  : `${isInstagram ? "Instagram" : "Messenger"} · Mensaje automático de traspaso`,
+              description: draft.body,
+              outcome: ACTIVITY_OUTCOME.COMPLETED,
+            },
+          });
+          return true;
+        } catch (err) {
+          console.error(`Asistente IA (${metaChannel}) no pudo enviar la respuesta:`, err);
+          return false;
+        }
+      },
+    }).catch((err) => {
+      console.error(`Asistente IA (${metaChannel}) falló sin afectar el webhook:`, err);
+    });
+  }
 
   return true;
 }
@@ -382,6 +442,7 @@ export interface SendOutboundParams {
   channel: "messenger" | "instagram";
   body?: string;
   imageUrl?: string | null;
+  generatedBy?: MessageGeneratedBy | null;
 }
 
 /**
@@ -389,7 +450,7 @@ export interface SendOutboundParams {
  * a través de la Graph API oficial y la guarda en la base de datos.
  */
 export async function sendMetaOutboundReply(params: SendOutboundParams) {
-  const { organizationId, targetClientId, leadId, recipient, channel, body, imageUrl } = params;
+  const { organizationId, targetClientId, leadId, recipient, channel, body, imageUrl, generatedBy } = params;
 
   const isInstagram = channel === "instagram";
   const accountType = isInstagram ? ACCOUNT_TYPE.INSTAGRAM_BUSINESS : ACCOUNT_TYPE.FACEBOOK_PAGE;
@@ -510,11 +571,17 @@ export async function sendMetaOutboundReply(params: SendOutboundParams) {
     body: messageBody,
     providerMsgId: sendResult.message_id,
     status: MESSAGE_STATUS.SENT,
+    generatedBy: generatedBy || null,
   };
   const savedMessage = await prisma.message.upsert({
     where: { providerMsgId: sendResult.message_id },
     create: outboundData,
-    update: { direction: MESSAGE_DIRECTION.OUTBOUND, status: MESSAGE_STATUS.SENT, leadId: leadId || undefined },
+    update: {
+      direction: MESSAGE_DIRECTION.OUTBOUND,
+      status: MESSAGE_STATUS.SENT,
+      leadId: leadId || undefined,
+      ...(generatedBy ? { generatedBy } : {}),
+    },
   });
 
   return savedMessage;

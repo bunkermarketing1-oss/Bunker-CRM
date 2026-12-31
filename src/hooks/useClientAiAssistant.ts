@@ -15,13 +15,20 @@ export function useClientAiAssistant(clientId: string) {
   const [settings, setSettings] = useState<ClientAiAssistantSettings | null>(null);
   const [aiConfigured, setAiConfigured] = useState(false);
   const [model, setModel] = useState("");
+  const [provider, setProvider] = useState<"openai" | "gemini">("openai");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const apply = (json: { settings: ClientAiAssistantSettings; aiConfigured: boolean; model: string }) => {
+  const apply = (json: {
+    settings: ClientAiAssistantSettings;
+    aiConfigured: boolean;
+    model: string;
+    provider?: "openai" | "gemini";
+  }) => {
     setSettings(json.settings);
     setAiConfigured(json.aiConfigured);
     setModel(json.model);
+    if (json.provider) setProvider(json.provider);
   };
 
   const refresh = useCallback(async () => {
@@ -62,5 +69,5 @@ export function useClientAiAssistant(clientId: string) {
     [clientId]
   );
 
-  return { settings, aiConfigured, model, loading, error, refresh, save };
+  return { settings, aiConfigured, model, provider, loading, error, refresh, save };
 }

@@ -9,10 +9,10 @@ export const dynamic = "force-dynamic";
 
 const NOT_FOUND = "Cliente no encontrado.";
 
-/** Nunca se devuelve la clave: solo si está configurada y qué modelo se usa. */
+/** Nunca se devuelve la clave: solo si está configurada y qué proveedor/modelo se usa. */
 function respond(settings: ClientAiAssistantSettings) {
-  const { apiKey, model } = getAiConfig();
-  return NextResponse.json({ success: true, settings, aiConfigured: Boolean(apiKey), model });
+  const { apiKey, model, provider } = getAiConfig();
+  return NextResponse.json({ success: true, settings, aiConfigured: Boolean(apiKey), model, provider });
 }
 
 /** Asistente de IA fuera de horario del cliente. Solo admin: la base de conocimiento la carga Bunker. */
