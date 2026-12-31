@@ -11,7 +11,8 @@ function escapeXml(value: string) {
 
 function attrs(values: Record<string, string | number | boolean | null | undefined>) {
   return Object.entries(values)
-    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    // Conserva "" explícito (ej. waitUrl=""): omitir waitUrl hace que Twilio reproduzca música clásica de espera.
+    .filter(([, v]) => v !== undefined && v !== null)
     .map(([k, v]) => ` ${k}="${escapeXml(String(v))}"`)
     .join("");
 }
@@ -44,11 +45,11 @@ export function conferenceTwiml(opts: ConferenceOptions) {
     startConferenceOnEnter: opts.startConferenceOnEnter,
     endConferenceOnExit: opts.endConferenceOnExit,
     muted: opts.muted || undefined,
-    coach: opts.coach,
+    coach: opts.coach || undefined,
     beep: false,
-    // Sin música de espera mientras el lead contesta: el asesor oye silencio, no un jingle.
+    // waitUrl="" desactiva la música de espera de Twilio para que pase limpio el timbre real (EarlyMedia).
     waitUrl: "",
-    statusCallback: opts.statusCallback,
+    statusCallback: opts.statusCallback || undefined,
     statusCallbackEvent: opts.statusCallback ? "start end join leave announcement" : undefined,
   })}>${escapeXml(opts.name)}</Conference>`;
   return response(`<Dial>${conference}</Dial>`);
@@ -78,7 +79,7 @@ export function dialClientsTwiml(opts: DialClientsOptions) {
     action: opts.action,
     method: "POST",
     record: opts.record ? "record-from-answer" : undefined,
-    recordingStatusCallback: opts.record ? opts.recordingStatusCallback : undefined,
+    recordingStatusCallback: opts.record && opts.recordingStatusCallback ? opts.recordingStatusCallback : undefined,
   })}>${clients}</Dial>`;
   return response(announce + dial);
 }

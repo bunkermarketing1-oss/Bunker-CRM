@@ -1,9 +1,10 @@
 "use client";
 
-import React, { Suspense, useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { Phone, RefreshCw, Building2, Globe } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { CALL_DIRECTION, CALL_STATUS } from "@/lib/constants/voice";
 import { useCalls } from "@/hooks/useCalls";
 import { useCallableLeads } from "@/hooks/useCallableLeads";
 import { usePhoneLines } from "@/hooks/usePhoneLines";
@@ -66,6 +67,43 @@ function CallsContent() {
     selectedClientId,
     Boolean(device.active)
   );
+  const [lastOutboundCallId, setLastOutboundCallId] = useState<string | null>(null);
+  const [dismissedNoticeId, setDismissedNoticeId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (device.active?.callId && !device.active.monitorMode && device.active.direction === CALL_DIRECTION.OUTBOUND) {
+      setLastOutboundCallId(device.active.callId);
+      setDismissedNoticeId(null);
+    }
+  }, [device.active]);
+
+  const activeCallStatus = useMemo(() => {
+    const id = device.active?.callId;
+    if (!id) return null;
+    const match = liveCalls.find((c) => c.id === id) ?? calls.find((c) => c.id === id);
+    return match?.status ?? null;
+  }, [device.active?.callId, liveCalls, calls]);
+
+  const outcomeNotice = useMemo(() => {
+    if (device.active || !lastOutboundCallId || lastOutboundCallId === dismissedNoticeId) return null;
+    const lastCall = calls.find((c) => c.id === lastOutboundCallId);
+    if (!lastCall) return null;
+
+    if (lastCall.status === CALL_STATUS.NO_ANSWER) {
+      const isInternationalFromUs = lastCall.fromNumber.startsWith("+1") && !lastCall.toNumber.startsWith("+1");
+      return isInternationalFromUs
+        ? `Sin respuesta en ${lastCall.toNumber}. Posiblemente no contestaron o la operadora / filtro antispam del celular bloqueó la llamada desde tu línea de EE. UU. (+1). Revisa «Silenciar desconocidos» en ese teléfono o intenta con otra línea.`
+        : `Sin respuesta en ${lastCall.toNumber}. El destinatario no contestó antes de cortar el timbrado.`;
+    }
+    if (lastCall.status === CALL_STATUS.BUSY) {
+      return `La línea ${lastCall.toNumber} está ocupada. Intenta llamar de nuevo en unos minutos.`;
+    }
+    if (lastCall.status === CALL_STATUS.FAILED) {
+      return `La operadora no pudo conectar con ${lastCall.toNumber}. Revisa el prefijo internacional y los permisos de voz en Twilio.`;
+    }
+    return null;
+  }, [device.active, lastOutboundCallId, dismissedNoticeId, calls]);
+
   const leads = useCallableLeads(selectedClientId);
   const { lines, create: createLine, update: updateLine } = usePhoneLines(isAdmin);
 
@@ -138,6 +176,9 @@ function CallsContent() {
             phase={device.phase}
             error={device.error}
             active={device.active}
+            activeCallStatus={activeCallStatus}
+            outcomeNotice={outcomeNotice}
+            onDismissNotice={() => setDismissedNoticeId(lastOutboundCallId)}
             incoming={device.incoming}
             leads={leads}
             initialPhone={urlPhone}

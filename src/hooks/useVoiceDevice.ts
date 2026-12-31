@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Call, Device } from "@twilio/voice-sdk";
-import type { MonitorMode } from "@/lib/constants/voice";
+import { CALL_DIRECTION, type CallDirection, type MonitorMode } from "@/lib/constants/voice";
 
 export type VoicePhase = "loading" | "unavailable" | "ready" | "connecting" | "in_call" | "incoming";
 
@@ -10,6 +10,7 @@ export interface ActiveCallInfo {
   /** Id de `Call` en el CRM. */
   callId: string | null;
   label: string;
+  direction: CallDirection;
   startedAt: number | null;
   muted: boolean;
   /** Si es una escucha de supervisor. */
@@ -74,7 +75,8 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
       onStartedRef.current?.();
 
       const handleTermination = () => {
-        if (info.callId) {
+        // Un supervisor al salir nunca debe colgar la llamada entre el asesor y el lead.
+        if (info.callId && !info.monitorMode) {
           fetch(`/api/voice/calls/${info.callId}/hangup`, { method: "POST" }).catch(() => {});
         }
         clearCall();
@@ -181,7 +183,7 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
           return;
         }
         const call = await device.connect({ params: { callId: json.callId } });
-        trackCall(call, { callId: json.callId, label, monitorMode: null });
+        trackCall(call, { callId: json.callId, label, direction: CALL_DIRECTION.OUTBOUND, monitorMode: null });
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo iniciar la llamada.");
         setPhase("ready");
@@ -202,7 +204,7 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
       setError(null);
       try {
         const call = await device.connect({ params: { monitorCallId: callId, mode } });
-        trackCall(call, { callId, label, monitorMode: mode });
+        trackCall(call, { callId, label, direction: CALL_DIRECTION.OUTBOUND, monitorMode: mode });
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo entrar a la llamada.");
       }
@@ -216,7 +218,12 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
     const callId = call.customParameters.get("callId") ?? null;
     incomingRef.current = null;
     setIncoming(null);
-    trackCall(call, { callId, label: call.parameters.From ?? "Entrante", monitorMode: null });
+    trackCall(call, {
+      callId,
+      label: call.parameters.From ?? "Entrante",
+      direction: CALL_DIRECTION.INBOUND,
+      monitorMode: null,
+    });
     call.accept();
     if (callId) {
       // Deja registrado quién contestó; si otro asesor ganó, la llamada ya no es nuestra.
@@ -232,11 +239,12 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
   const rejectIncoming = useCallback(() => incomingRef.current?.reject(), []);
   const hangup = useCallback(() => {
     const activeCallId = active?.callId;
+    const isMonitor = Boolean(active?.monitorMode);
     callRef.current?.disconnect();
-    if (activeCallId) {
+    if (activeCallId && !isMonitor) {
       fetch(`/api/voice/calls/${activeCallId}/hangup`, { method: "POST" }).catch(() => {});
     }
-  }, [active?.callId]);
+  }, [active?.callId, active?.monitorMode]);
   const toggleMute = useCallback(() => {
     const call = callRef.current;
     if (call) call.mute(!call.isMuted());

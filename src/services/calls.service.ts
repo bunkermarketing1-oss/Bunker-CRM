@@ -44,8 +44,9 @@ import type { CreatePhoneLineInput, UpdatePhoneLineInput, StartCallInput } from 
 import type { TenantScope } from "@/types/tenant";
 import type { CallSummary, PhoneLineSummary } from "@/types/voice";
 
-// Segundos que timbra el celular del lead antes de darlo por no contestado.
-const OUTBOUND_RING_SECONDS = 30;
+// Segundos que timbra el celular del lead antes de darlo por no contestado
+// (45 s da margen a la demora de señalización en rutas internacionales como EE. UU. → Colombia/LatAm).
+const OUTBOUND_RING_SECONDS = 45;
 
 const RECORDING_NOTICE = "Esta llamada puede ser grabada con fines de calidad.";
 const VOICEMAIL_TEXT = "Gracias por llamar. En este momento no podemos atenderte; te devolveremos la llamada lo antes posible.";
@@ -301,7 +302,7 @@ export async function listCalls(scope: TenantScope) {
  */
 export async function listLiveCalls(scope: TenantScope) {
   const now = Date.now();
-  const ringingTimeout = new Date(now - 45 * 1000); // 45 segundos máximo timbrando (las operadoras cortan a los 30-45s)
+  const ringingTimeout = new Date(now - 65 * 1000); // 65 segundos máximo timbrando (45 s de timbrado + margen de señalización)
   const inProgressTimeout = new Date(now - 2 * 60 * 60 * 1000); // 2 horas máximo en curso
 
   // Auto-limpieza preventiva de llamadas zombi (timbrando > 45s o en curso > 2 h)

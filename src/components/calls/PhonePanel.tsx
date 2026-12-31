@@ -16,7 +16,7 @@ import {
   Megaphone,
   X,
 } from "lucide-react";
-import { MONITOR_MODE } from "@/lib/constants/voice";
+import { CALL_DIRECTION, CALL_STATUS, MONITOR_MODE, type CallStatus } from "@/lib/constants/voice";
 import { playBackspaceTone, playDtmfTone } from "@/lib/dtmf";
 import type { ActiveCallInfo, IncomingCallInfo, VoicePhase } from "@/hooks/useVoiceDevice";
 import type { CallableLead } from "@/hooks/useCallableLeads";
@@ -27,6 +27,11 @@ export interface PhonePanelProps {
   phase: VoicePhase;
   error: string | null;
   active: ActiveCallInfo | null;
+  /** Estado real en servidor de la pierna del destinatario (`ringing`, `in_progress`, …). */
+  activeCallStatus?: CallStatus | null;
+  /** Aviso claro si la última llamada saliente no conectó (`no_answer`, `busy`, `failed`). */
+  outcomeNotice?: string | null;
+  onDismissNotice?: () => void;
   incoming: IncomingCallInfo | null;
   leads: CallableLead[];
   initialPhone?: string | null;
@@ -75,7 +80,13 @@ const DIAL_MODE_OPTIONS: SlidingTabOption<"lead" | "dialpad">[] = [
 type LeadCategory = "all" | "whatsapp" | "sms" | "meta_ads" | "manual";
 
 export function PhonePanel(props: PhonePanelProps) {
-  const { phase, error, active, incoming, leads } = props;
+  const { phase, error, active, activeCallStatus, outcomeNotice, onDismissNotice, incoming, leads } = props;
+  const isRingingOutbound = Boolean(
+    active &&
+      !active.monitorMode &&
+      active.direction === CALL_DIRECTION.OUTBOUND &&
+      activeCallStatus !== CALL_STATUS.IN_PROGRESS
+  );
   const [dialMode, setDialMode] = useState<"lead" | "dialpad">("lead");
   const [leadId, setLeadId] = useState(props.initialLeadId || "");
   const [leadCategory, setLeadCategory] = useState<LeadCategory>("all");
@@ -233,14 +244,14 @@ export function PhonePanel(props: PhonePanelProps) {
             className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border transition-colors ${
               phase === "ready"
                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : phase === "in_call"
+                : phase === "in_call" && !isRingingOutbound
                 ? "bg-amber-50 text-amber-700 border-amber-200 animate-pulse"
-                : phase === "connecting"
+                : phase === "connecting" || isRingingOutbound
                 ? "bg-blue-50 text-blue-700 border-blue-200 animate-pulse"
                 : "bg-[#F8F9FA] text-[#667085] border-[#EAECF0]"
             }`}
           >
-            {PHASE_LABEL[phase]}
+            {isRingingOutbound ? "Timbrando…" : PHASE_LABEL[phase]}
           </span>
         </div>
       </div>
@@ -284,12 +295,18 @@ export function PhonePanel(props: PhonePanelProps) {
           <div className="flex items-start justify-between">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span
+                  className={`w-2.5 h-2.5 rounded-full animate-pulse ${
+                    isRingingOutbound ? "bg-amber-400" : "bg-emerald-400"
+                  }`}
+                />
                 <span className="text-xs font-semibold text-slate-300">
                   {active.monitorMode === MONITOR_MODE.WHISPER
                     ? "Susurrando a Vendedor"
                     : active.monitorMode === MONITOR_MODE.LISTEN
                     ? "Escuchando en Silencio"
+                    : isRingingOutbound
+                    ? "Timbrando al destinatario…"
                     : "Llamada Activa"}
                 </span>
               </div>
@@ -712,6 +729,25 @@ export function PhonePanel(props: PhonePanelProps) {
                 <span>Marcar Número Directo</span>
               </button>
             </div>
+          )}
+        </div>
+      )}
+
+      {outcomeNotice && !active && (
+        <div
+          role="status"
+          className="text-xs text-amber-900 bg-amber-50 p-3 rounded-xl border border-amber-200 flex items-start justify-between gap-2 animate-in fade-in"
+        >
+          <span>{outcomeNotice}</span>
+          {onDismissNotice && (
+            <button
+              type="button"
+              onClick={onDismissNotice}
+              aria-label="Cerrar aviso"
+              className="text-amber-700 hover:text-amber-950 p-0.5 shrink-0 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           )}
         </div>
       )}

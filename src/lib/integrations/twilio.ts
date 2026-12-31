@@ -4,6 +4,11 @@
  */
 
 import { MESSAGE_STATUS, type MessageStatus } from "@/lib/constants/messaging";
+import {
+  buildConferenceParticipantParams,
+  buildTwilioFormBody,
+  type TwilioFormParams,
+} from "@/lib/integrations/twilio-form";
 import type { TwilioConnectionTestResult, TwilioWebhookUrls } from "@/types/integrations";
 
 export const TWILIO_SMS_WEBHOOK_PATH = "/api/integrations/twilio/sms";
@@ -523,12 +528,11 @@ export class TwilioApiError extends Error {
   }
 }
 
-async function twilioPost<T>(path: string, params: Record<string, string | undefined>): Promise<T> {
+async function twilioPost<T>(path: string, params: TwilioFormParams): Promise<T> {
   const cfg = getTwilioConfig();
   if (!cfg) throw new TwilioApiError("Twilio no está configurado (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_PHONE_NUMBER).");
 
-  const body = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) if (value !== undefined) body.append(key, value);
+  const body = buildTwilioFormBody(params);
 
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${cfg.accountSid}${path}`, {
     method: "POST",
@@ -566,16 +570,10 @@ export interface AddParticipantInput {
  * Docs: https://www.twilio.com/docs/voice/api/conference-participant-resource
  */
 export async function addConferenceParticipant(input: AddParticipantInput) {
-  const data = await twilioPost<{ call_sid: string }>(`/Conferences/${encodeURIComponent(input.conferenceName)}/Participants.json`, {
-    From: input.from,
-    To: input.to,
-    EarlyMedia: "true",
-    Beep: "false",
-    EndConferenceOnExit: "true",
-    Timeout: String(input.timeoutSeconds),
-    StatusCallback: input.statusCallback ?? undefined,
-    StatusCallbackEvent: input.statusCallback ? "initiated ringing answered completed" : undefined,
-  });
+  const data = await twilioPost<{ call_sid: string }>(
+    `/Conferences/${encodeURIComponent(input.conferenceName)}/Participants.json`,
+    buildConferenceParticipantParams(input)
+  );
   return data.call_sid;
 }
 

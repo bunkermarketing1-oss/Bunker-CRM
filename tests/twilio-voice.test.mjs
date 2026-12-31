@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { createVoiceAccessToken } from "../src/lib/integrations/twilio-voice-token.ts";
 import { conferenceTwiml, dialClientsTwiml, sayTwiml } from "../src/lib/integrations/twilio-twiml.ts";
+import { buildConferenceParticipantParams, buildTwilioFormBody } from "../src/lib/integrations/twilio-form.ts";
 
 const decode = (part) => JSON.parse(Buffer.from(part.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString());
 
@@ -45,9 +46,40 @@ test("the token is signed with the API key secret, so it cannot be forged withou
   assert.notEqual(signature, forged);
 });
 
-test("the advisor opens the conference and ends it when hanging up", () => {
+test("the advisor opens the conference with empty waitUrl so Twilio does not play hold music over ringback", () => {
   const xml = conferenceTwiml({ name: "call_1", startConferenceOnEnter: true, endConferenceOnExit: true });
-  assert.match(xml, /<Dial><Conference startConferenceOnEnter="true" endConferenceOnExit="true" beep="false">call_1<\/Conference><\/Dial>/);
+  assert.match(
+    xml,
+    /<Dial><Conference startConferenceOnEnter="true" endConferenceOnExit="true" beep="false" waitUrl="">call_1<\/Conference><\/Dial>/
+  );
+});
+
+test("conference participant status callbacks are encoded as repeated form fields to avoid Twilio 21626", () => {
+  const body = buildTwilioFormBody(
+    buildConferenceParticipantParams({
+      from: "+14697783339",
+      to: "+573044317806",
+      statusCallback: "https://bunkervip.com/api/integrations/twilio/voice/status?callId=1&leg=customer",
+      timeoutSeconds: 45,
+    })
+  );
+  assert.deepEqual(body.getAll("StatusCallbackEvent"), ["initiated", "ringing", "answered", "completed"]);
+  assert.equal(body.get("EarlyMedia"), "true");
+  assert.equal(body.get("Timeout"), "45");
+  assert.equal(body.get("EndConferenceOnExit"), "true");
+});
+
+test("conference participant omits StatusCallbackEvent when no callback URL is configured", () => {
+  const body = buildTwilioFormBody(
+    buildConferenceParticipantParams({
+      from: "+14697783339",
+      to: "+573044317806",
+      statusCallback: null,
+      timeoutSeconds: 45,
+    })
+  );
+  assert.deepEqual(body.getAll("StatusCallbackEvent"), []);
+  assert.equal(body.get("StatusCallback"), null);
 });
 
 test("a listening supervisor is muted and never ends the call for the others", () => {
