@@ -81,7 +81,10 @@ export default function CommandPalette({ isOpen, onClose, sections, language, on
         group: language === "es" ? "Acciones" : "Actions",
         icon: Sparkles,
         title: language === "es" ? "Asistente · Bunker Assistant" : "Bunker Assistant",
-        subtitle: language === "es" ? "Calificar leads, copys y SMS" : "Score leads, copy & SMS",
+        subtitle:
+          language === "es"
+            ? "Resúmenes, prospectos, citas, tareas y pipeline"
+            : "Summaries, leads, appointments, tasks & pipeline",
         run: () => {
           onClose();
           onOpenAiModal();

@@ -12,6 +12,8 @@ import { PwaInstallBanner } from "@/components/pwa/PwaInstallBanner";
 import { PwaInstallGuideModal } from "@/components/pwa/PwaInstallGuideModal";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { useActiveClientId } from "@/hooks/useActiveClientId";
+import { useClientOptions } from "@/hooks/useClientOptions";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { usePathname, useRouter } from "next/navigation";
 import { ROUTES } from "@/lib/constants/routes";
@@ -20,6 +22,8 @@ import { ROUTES } from "@/lib/constants/routes";
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { language } = useLanguage();
+  const activeClientId = useActiveClientId();
+  const clients = useClientOptions();
   const pwa = usePwaInstall();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
@@ -27,6 +31,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
   const [isInstallGuideOpen, setIsInstallGuideOpen] = useState(false);
   const isClient = Boolean(user?.isClientUser);
+  const activeClientName = isClient
+    ? user?.clientName || null
+    : activeClientId
+    ? clients.find((c) => c.id === activeClientId)?.name ?? null
+    : null;
   const pathname = usePathname();
   const router = useRouter();
   const isInboxRoute = Boolean(pathname?.startsWith(ROUTES.INBOX));
@@ -93,7 +102,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <MobileMoreSheet
           isOpen={isMoreOpen}
           onClose={closeMore}
-          onOpenAiModal={isClient ? undefined : openAiModal}
+          onOpenAiModal={openAiModal}
           onOpenInstallGuide={installGuideHandler}
         />
         <MobileBottomNav isMoreOpen={isMoreOpen} onToggleMore={toggleMore} />
@@ -104,9 +113,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         onClose={closeSearch}
         sections={navigationFor(user)}
         language={language}
-        onOpenAiModal={isClient ? undefined : openAiModal}
+        onOpenAiModal={openAiModal}
       />
-      <AiAssistantModal isOpen={isAiModalOpen} onClose={() => setIsAiModalOpen(false)} />
+      <AiAssistantModal
+        isOpen={isAiModalOpen}
+        onClose={() => setIsAiModalOpen(false)}
+        activeClientId={activeClientId}
+        activeClientName={activeClientName}
+        onMutated={() => router.refresh()}
+      />
       <PwaInstallGuideModal
         isOpen={isInstallGuideOpen}
         onClose={closeInstallGuide}

@@ -53,6 +53,7 @@
     "test:calendar-layout": "node --experimental-strip-types --no-warnings --test tests/calendar-layout.test.mjs",
     "test:whatsapp-media-type": "node --experimental-strip-types --no-warnings --test tests/whatsapp-media-type.test.mjs",
     "test:ai-assistant": "node --experimental-strip-types --no-warnings --test tests/ai-assistant.test.mjs",
+    "test:bunker-assistant": "node --experimental-strip-types --no-warnings --test tests/bunker-assistant.test.mjs",
     "postinstall": "prisma generate",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",

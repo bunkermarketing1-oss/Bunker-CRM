@@ -1,348 +1,352 @@
 "use client";
 
-import React, { useState } from "react";
-import { Sparkles, X, Bot, Copy, Check, Target, MessageSquare, Flame } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  Bot,
+  Building2,
+  CheckCircle2,
+  Database,
+  Loader2,
+  RotateCcw,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { useBunkerAssistant } from "@/hooks/useBunkerAssistant";
+import { AI_PROVIDER } from "@/lib/constants/ai-assistant";
+import type { AssistantExecutedAction } from "@/types/bunker-assistant";
 
-interface AiModalProps {
+interface AiAssistantModalProps {
   isOpen: boolean;
   onClose: () => void;
+  activeClientId?: string | null;
+  activeClientName?: string | null;
+  onMutated?: () => void;
 }
 
-export default function AiAssistantModal({ isOpen, onClose }: AiModalProps) {
-  const [activeTab, setActiveTab] = useState<"qualify" | "copy" | "sms">("qualify");
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<any>(null);
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+const BASE_SUGGESTIONS = [
+  "Dame un resumen general del CRM de los últimos 7 días",
+  "¿Qué tareas pendientes y citas tengo próximas?",
+  "Regístrame un nuevo cliente potencial",
+  "Muéstrame los últimos mensajes entrantes",
+  "¿Cómo va mi pipeline de oportunidades?",
+];
 
-  // Form states
-  const [leadData, setLeadData] = useState({
-    companyName: "Inmobiliaria Mar Azul",
-    estimatedValue: "3500",
-    source: "meta_ads",
-    notes: "Buscan captar inversionistas para preventa de condominios en Cancún.",
+const MANAGER_EXTRA_SUGGESTION = "Dame un resumen de campañas con inversión y leads";
+
+/** Renderiza texto con negritas `**...**` y saltos de línea sin usar HTML inseguro. */
+function FormattedAssistantText({ text }: { text: string }) {
+  const lines = text.split("\n");
+  return (
+    <div className="space-y-1.5 text-xs sm:text-[13px] leading-relaxed">
+      {lines.map((line, idx) => {
+        if (!line.trim()) return <div key={idx} className="h-1" />;
+        const segments = line.split(/(\*\*[^*]+\*\*)/g);
+        return (
+          <p key={idx} className="whitespace-pre-wrap break-words">
+            {segments.map((seg, sIdx) =>
+              seg.startsWith("**") && seg.endsWith("**") && seg.length > 4 ? (
+                <strong key={sIdx} className="font-bold text-[#101828] dark:text-white">
+                  {seg.slice(2, -2)}
+                </strong>
+              ) : (
+                <React.Fragment key={sIdx}>{seg}</React.Fragment>
+              )
+            )}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+function ActionChips({ actions }: { actions: AssistantExecutedAction[] }) {
+  if (actions.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5 mb-2">
+      {actions.map((action, idx) => (
+        <span
+          key={`${action.tool}-${idx}`}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+            !action.ok
+              ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60"
+              : action.mutated
+              ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
+              : "bg-[#F2F4F7] dark:bg-[#1E222B] text-[#475467] dark:text-[#94A3B8] border-[#E2E5EB] dark:border-[#2A2F3A]"
+          }`}
+        >
+          {action.mutated && action.ok ? (
+            <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          ) : (
+            <Database className="w-2.5 h-2.5 shrink-0 opacity-75" />
+          )}
+          <span className="truncate max-w-[240px]">{action.label}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export default function AiAssistantModal({
+  isOpen,
+  onClose,
+  activeClientId = null,
+  activeClientName = null,
+  onMutated,
+}: AiAssistantModalProps) {
+  const { user } = useAuth();
+  const [draft, setDraft] = useState("");
+  const scrollEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  const effectiveClientId = user?.isClientUser ? user.clientId : activeClientId;
+  const effectiveBrandName = user?.isClientUser ? user.clientName || "Mi Empresa" : activeClientName;
+  const canViewCampaigns = !user?.isClientUser || Boolean(user?.isClientOwner);
+
+  const {
+    messages,
+    sending,
+    error,
+    statusLoaded,
+    aiConfigured,
+    provider,
+    model,
+    sendMessage,
+    resetChat,
+  } = useBunkerAssistant({
+    isOpen,
+    activeClientId: effectiveClientId,
+    onMutated,
   });
 
-  const [copyData, setCopyData] = useState({
-    clientName: "Bunker Marketing Agency",
-    topic: "Lanzamiento de embudos híbridos con IA y Meta Ads",
-    platform: "Instagram & Facebook",
-  });
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
 
-  const [smsData, setSmsData] = useState({
-    leadName: "Roberto Garza",
-    purpose: "Confirmación de reunión de análisis de pauta digital",
-    date: "mañana jueves a las 11:30 AM",
-  });
+  useEffect(() => {
+    if (isOpen) {
+      setTimeout(() => inputRef.current?.focus(), 60);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    scrollEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, sending, error]);
 
   if (!isOpen) return null;
 
-  const handleRunAi = async () => {
-    setLoading(true);
-    setResult(null);
+  const suggestions = canViewCampaigns
+    ? [...BASE_SUGGESTIONS, MANAGER_EXTRA_SUGGESTION]
+    : BASE_SUGGESTIONS;
 
-    try {
-      let task = "";
-      let payload = {};
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const text = draft.trim();
+    if (!text || sending) return;
+    setDraft("");
+    await sendMessage(text);
+  };
 
-      if (activeTab === "qualify") {
-        task = "qualify_lead";
-        payload = leadData;
-      } else if (activeTab === "copy") {
-        task = "generate_copy";
-        payload = copyData;
-      } else {
-        task = "generate_sms";
-        payload = smsData;
-      }
-
-      const res = await fetch("/api/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ task, data: payload }),
-      });
-
-      const json = await res.json();
-      if (json.success) {
-        setResult(json);
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
     }
   };
 
-  const copyToClipboard = (text: string, index: number) => {
-    navigator.clipboard.writeText(text);
-    setCopiedIndex(index);
-    setTimeout(() => setCopiedIndex(null), 2000);
-  };
+  const providerLabel = provider === AI_PROVIDER.GEMINI ? "Google Gemini" : "OpenAI";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-[#FFFFFF] border border-[#E8E6DF] rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-150">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Bunker Assistant"
+        className="bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] rounded-t-[28px] sm:rounded-[28px] w-full sm:max-w-2xl h-[90dvh] sm:h-[680px] max-h-[92dvh] overflow-hidden shadow-2xl flex flex-col animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200"
+      >
         {/* Header */}
-        <div className="p-5 border-b border-[#E8E6DF] flex items-center justify-between bg-[#FAF9F5]">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#FBF1ED] border border-[#F3D6CB] flex items-center justify-center text-[#D97757]">
-              <Bot className="w-4 h-4" />
+        <div className="p-4 sm:p-5 bg-gradient-to-r from-[#073B2E] via-[#094737] to-[#04241C] text-white flex items-start justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center text-emerald-200 shrink-0 shadow-xs">
+              <Bot className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-sm font-semibold text-[#1F1E1D] flex items-center gap-2">
-                Bunker Assistant
-                <span className="text-[10px] bg-[#FBF1ED] text-[#C15F3C] font-semibold px-2 py-0.5 rounded-full border border-[#F3D6CB]">
-                  Asistente
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm sm:text-base font-black tracking-tight">Bunker Assistant</h2>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-emerald-100 border border-white/15">
+                  Asistente CRM
                 </span>
-              </h2>
-              <p className="text-[11px] text-[#716F6A]">
-                Automatización comercial y asistencia editorial para la agencia
-              </p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap mt-1 text-[11px] text-emerald-100/85">
+                <span className="inline-flex items-center gap-1 truncate max-w-[220px]">
+                  <Building2 className="w-3 h-3 shrink-0" />
+                  {effectiveBrandName ? `Marca: ${effectiveBrandName}` : "Vista general de agencia"}
+                </span>
+                {statusLoaded && aiConfigured && (
+                  <>
+                    <span className="opacity-50">·</span>
+                    <span className="truncate opacity-85">
+                      {providerLabel} ({model})
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="w-7 h-7 rounded-lg bg-[#FFFFFF] border border-[#E8E6DF] flex items-center justify-center text-[#716F6A] hover:text-[#1F1E1D] hover:bg-[#FAF8F2]"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
 
-        {/* Tab Selection */}
-        <div className="flex border-b border-[#E8E6DF] bg-[#FAF9F5]/50 px-4">
-          <button
-            onClick={() => { setActiveTab("qualify"); setResult(null); }}
-            className={`flex items-center gap-2 py-3 px-4 text-xs font-semibold border-b-2 transition-all ${
-              activeTab === "qualify"
-                ? "border-[#D97757] text-[#1F1E1D]"
-                : "border-transparent text-[#716F6A] hover:text-[#1F1E1D]"
-            }`}
-          >
-            <Target className="w-3.5 h-3.5 text-[#D97757]" />
-            Calificador de Leads
-          </button>
-          <button
-            onClick={() => { setActiveTab("copy"); setResult(null); }}
-            className={`flex items-center gap-2 py-3 px-4 text-xs font-semibold border-b-2 transition-all ${
-              activeTab === "copy"
-                ? "border-[#D97757] text-[#1F1E1D]"
-                : "border-transparent text-[#716F6A] hover:text-[#1F1E1D]"
-            }`}
-          >
-            <Flame className="w-3.5 h-3.5 text-amber-600" />
-            Generador de Copy Redes
-          </button>
-          <button
-            onClick={() => { setActiveTab("sms"); setResult(null); }}
-            className={`flex items-center gap-2 py-3 px-4 text-xs font-semibold border-b-2 transition-all ${
-              activeTab === "sms"
-                ? "border-[#D97757] text-[#1F1E1D]"
-                : "border-transparent text-[#716F6A] hover:text-[#1F1E1D]"
-            }`}
-          >
-            <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
-            Redactor de SMS
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="p-6 overflow-y-auto space-y-4 flex-1">
-          {activeTab === "qualify" && (
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-[#1F1E1D] mb-1">Nombre de la Empresa / Prospecto</label>
-                <input
-                  type="text"
-                  value={leadData.companyName}
-                  onChange={(e) => setLeadData({ ...leadData, companyName: e.target.value })}
-                  className="w-full bg-[#FFFFFF] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[#1F1E1D] mb-1">Presupuesto Estimado ($ USD)</label>
-                  <input
-                    type="number"
-                    value={leadData.estimatedValue}
-                    onChange={(e) => setLeadData({ ...leadData, estimatedValue: e.target.value })}
-                    className="w-full bg-[#FFFFFF] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#1F1E1D] mb-1">Canal de Captación</label>
-                  <select
-                    value={leadData.source}
-                    onChange={(e) => setLeadData({ ...leadData, source: e.target.value })}
-                    className="w-full bg-[#FFFFFF] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
-                  >
-                    <option value="meta_ads">Meta Ads (Instagram / FB)</option>
-                    <option value="google_ads">Google Ads</option>
-                    <option value="referral">Recomendación Directa</option>
-                    <option value="website">Formulario Web</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#1F1E1D] mb-1">Detalles del Requerimiento</label>
-                <textarea
-                  rows={2}
-                  value={leadData.notes}
-                  onChange={(e) => setLeadData({ ...leadData, notes: e.target.value })}
-                  className="w-full bg-[#FFFFFF] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
-                />
-              </div>
-            </div>
-          )}
-
-          {activeTab === "copy" && (
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-[#1F1E1D] mb-1">Tema o Propuesta de Valor</label>
-                <input
-                  type="text"
-                  value={copyData.topic}
-                  onChange={(e) => setCopyData({ ...copyData, topic: e.target.value })}
-                  className="w-full bg-[#FFFFFF] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[#1F1E1D] mb-1">Nombre del Cliente / Marca</label>
-                  <input
-                    type="text"
-                    value={copyData.clientName}
-                    onChange={(e) => setCopyData({ ...copyData, clientName: e.target.value })}
-                    className="w-full bg-[#FFFFFF] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#1F1E1D] mb-1">Plataforma</label>
-                  <select
-                    value={copyData.platform}
-                    onChange={(e) => setCopyData({ ...copyData, platform: e.target.value })}
-                    className="w-full bg-[#FFFFFF] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
-                  >
-                    <option value="Instagram & Facebook">Instagram & Facebook</option>
-                    <option value="LinkedIn">LinkedIn B2B</option>
-                    <option value="TikTok">TikTok Caption</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "sms" && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[#1F1E1D] mb-1">Nombre del Contacto</label>
-                  <input
-                    type="text"
-                    value={smsData.leadName}
-                    onChange={(e) => setSmsData({ ...smsData, leadName: e.target.value })}
-                    className="w-full bg-[#FFFFFF] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#1F1E1D] mb-1">Fecha / Horario</label>
-                  <input
-                    type="text"
-                    value={smsData.date}
-                    onChange={(e) => setSmsData({ ...smsData, date: e.target.value })}
-                    className="w-full bg-[#FFFFFF] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#1F1E1D] mb-1">Objetivo del SMS</label>
-                <input
-                  type="text"
-                  value={smsData.purpose}
-                  onChange={(e) => setSmsData({ ...smsData, purpose: e.target.value })}
-                  className="w-full bg-[#FFFFFF] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Action Button */}
-          <button
-            onClick={handleRunAi}
-            disabled={loading}
-            className="w-full py-2.5 rounded-2xl btn-black-gold font-semibold text-xs flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            {loading ? (
-              <span className="flex items-center gap-2 text-[#FAF8F3]">
-                <span className="w-3.5 h-3.5 border-2 border-[#D4AF37]/40 border-t-[#D4AF37] rounded-full animate-spin"></span>
-                Pensando con Bunker AI...
-              </span>
-            ) : (
-              <span className="flex items-center gap-2 text-[#FAF8F3]">
-                <Sparkles className="w-3.5 h-3.5 text-[#E5C158]" />
-                Ejecutar con Bunker AI
-              </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={resetChat}
+                disabled={sending}
+                title="Nueva conversación"
+                aria-label="Nueva conversación"
+                className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
             )}
-          </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar Bunker Assistant"
+              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
 
-          {/* Results Output */}
-          {result && (
-            <div className="mt-4 p-4 rounded-xl bg-[#FAF9F5] border border-[#E8E6DF] space-y-3">
-              <div className="text-[11px] font-bold text-[#C15F3C] uppercase tracking-wider flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                Resultado Generado
+        {/* Aviso claro si aún falta configurar clave en Dokploy (Regla 0.1) */}
+        {statusLoaded && !aiConfigured && (
+          <div className="mx-4 mt-4 p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5 shrink-0">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              Falta configurar <code className="font-mono font-semibold">GEMINI_API_KEY</code> en el servidor (Dokploy)
+              para que Bunker Assistant pueda responder y ejecutar acciones.
+            </p>
+          </div>
+        )}
+
+        {/* Área de conversación */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#F8F9FA]/70 dark:bg-[#0C0D12]/60">
+          {messages.length === 0 ? (
+            <div className="py-4 sm:py-6 space-y-5">
+              <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#161920] border border-[#E2E5EB] dark:border-[#1F242D] shadow-2xs space-y-2">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-[#073B2E] dark:text-emerald-400">
+                  <Sparkles className="w-4 h-4" />
+                  <span>¿Qué puedo hacer por ti en el CRM?</span>
+                </div>
+                <p className="text-xs text-[#475467] dark:text-[#94A3B8] leading-relaxed">
+                  Pídeme en lenguaje natural lo que necesites: <strong>resúmenes del negocio</strong>,{" "}
+                  <strong>buscar o registrar clientes potenciales</strong>, <strong>editar datos o estados</strong>,{" "}
+                  <strong>crear y completar tareas</strong>, <strong>agendar o reprogramar citas</strong>,{" "}
+                  <strong>mover oportunidades en el pipeline</strong> y revisar mensajes o campañas.
+                </p>
               </div>
 
-              {result.score !== undefined && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-[#716F6A]">Puntaje de Potencial:</span>
-                    <span className="text-base font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                      {result.score}/100
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#1F1E1D] leading-relaxed bg-[#FFFFFF] p-3 rounded-xl border border-[#E8E6DF]">
-                    {result.summary}
-                  </p>
-                  <div className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-                    <strong>Acción recomendada:</strong> {result.recommendedAction}
-                  </div>
-                </div>
-              )}
-
-              {result.copies && (
-                <div className="space-y-2.5">
-                  {result.copies.map((copyText: string, i: number) => (
-                    <div key={i} className="p-3 bg-[#FFFFFF] rounded-xl border border-[#E8E6DF] text-xs text-[#1F1E1D] relative group">
-                      <div className="text-[10px] text-[#9C9890] font-semibold mb-1">Variación #{i + 1}</div>
-                      <p className="leading-relaxed pr-8">{copyText}</p>
-                      <button
-                        onClick={() => copyToClipboard(copyText, i)}
-                        className="absolute top-2.5 right-2.5 text-[#716F6A] hover:text-[#1F1E1D] p-1 rounded-lg bg-[#FAF9F5] border border-[#E8E6DF]"
-                      >
-                        {copiedIndex === i ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085] px-1">
+                  Prueba diciendo algo como:
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {suggestions.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      disabled={sending}
+                      onClick={() => sendMessage(prompt)}
+                      className="text-left p-3 rounded-2xl bg-white dark:bg-[#161920] hover:bg-emerald-50/60 dark:hover:bg-emerald-950/30 border border-[#E2E5EB] dark:border-[#242A35] hover:border-[#073B2E]/40 text-xs font-medium text-[#101828] dark:text-[#E2E8F0] transition-all shadow-2xs cursor-pointer disabled:opacity-50"
+                    >
+                      {prompt}
+                    </button>
                   ))}
                 </div>
-              )}
-
-              {result.templates && (
-                <div className="space-y-2">
-                  {result.templates.map((tmpl: string, i: number) => (
-                    <div key={i} className="p-3 bg-[#FFFFFF] rounded-xl border border-[#E8E6DF] text-xs text-[#1F1E1D] relative group flex items-start justify-between gap-3">
-                      <p className="leading-relaxed">{tmpl}</p>
-                      <button
-                        onClick={() => copyToClipboard(tmpl, i)}
-                        className="text-[#716F6A] hover:text-[#1F1E1D] p-1 rounded-lg bg-[#FAF9F5] border border-[#E8E6DF] flex-shrink-0"
-                      >
-                        {copiedIndex === i ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-                  ))}
+              </div>
+            </div>
+          ) : (
+            messages.map((msg) =>
+              msg.role === "user" ? (
+                <div key={msg.id} className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-tr-sm px-4 py-2.5 bg-[#073B2E] text-white text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap shadow-xs">
+                    {msg.content}
+                  </div>
                 </div>
-              )}
+              ) : (
+                <div key={msg.id} className="flex items-start gap-2.5">
+                  <div className="w-7 h-7 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-[#073B2E] dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                    <Bot className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0 max-w-[90%] rounded-2xl rounded-tl-sm p-3.5 bg-white dark:bg-[#161920] border border-[#E2E5EB] dark:border-[#242A35] text-[#344054] dark:text-[#CBD5E1] shadow-2xs">
+                    {msg.actions && msg.actions.length > 0 && <ActionChips actions={msg.actions} />}
+                    <FormattedAssistantText text={msg.content} />
+                  </div>
+                </div>
+              )
+            )
+          )}
+
+          {sending && (
+            <div className="flex items-start gap-2.5 animate-in fade-in duration-150">
+              <div className="w-7 h-7 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-[#073B2E] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Loader2 className="w-4 h-4 animate-spin" />
+              </div>
+              <div className="rounded-2xl rounded-tl-sm px-4 py-3 bg-white dark:bg-[#161920] border border-[#E2E5EB] dark:border-[#242A35] text-xs text-[#667085] dark:text-[#94A3B8] shadow-2xs">
+                Consultando y ejecutando en el CRM…
+              </div>
             </div>
           )}
+
+          {error && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2.5"
+            >
+              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              <p className="leading-relaxed">{error}</p>
+            </div>
+          )}
+
+          <div ref={scrollEndRef} />
         </div>
+
+        {/* Barra de entrada */}
+        <form
+          onSubmit={handleSubmit}
+          className="p-3 sm:p-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-4 bg-white dark:bg-[#121417] border-t border-[#E2E5EB] dark:border-[#1F242D] shrink-0"
+        >
+          <div className="flex items-end gap-2">
+            <textarea
+              ref={inputRef}
+              rows={1}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={sending}
+              placeholder="Ej: Registra a Carlos Gómez +573001234567 o dame el resumen de hoy..."
+              className="flex-1 bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-2xl px-3.5 py-2.5 text-sm sm:text-xs text-[#101828] dark:text-white placeholder:text-[#8C929D] focus:outline-hidden focus:border-[#073B2E] dark:focus:border-emerald-500 resize-none max-h-32 leading-relaxed"
+            />
+            <button
+              type="submit"
+              disabled={sending || !draft.trim()}
+              aria-label="Enviar mensaje a Bunker Assistant"
+              className="w-10 h-10 rounded-2xl bg-[#073B2E] hover:bg-[#094D3C] text-white flex items-center justify-center shrink-0 shadow-xs transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            </button>
+          </div>
+          <p className="text-[10px] text-[#8C929D] mt-1.5 px-1 hidden sm:block">
+            Presiona Enter para enviar · Shift + Enter para salto de línea · Todas las ediciones quedan registradas en auditoría.
+          </p>
+        </form>
       </div>
     </div>
   );

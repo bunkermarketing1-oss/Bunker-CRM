@@ -304,8 +304,8 @@ export default function MobileMoreSheet({
           </button>
         )}
 
-        {/* Acceso rápido a Bunker Assistant (solo administradores) */}
-        {!isClient && onOpenAiModal && (
+        {/* Acceso rápido a Bunker Assistant (respeta aislamiento por marca y rol en el servidor) */}
+        {onOpenAiModal && (
           <button
             type="button"
             onClick={() => {
