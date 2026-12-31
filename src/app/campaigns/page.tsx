@@ -285,6 +285,8 @@ interface CampaignsData {
   accounts: AccountItem[];
   campaigns: CampaignItem[];
   daily: DailyItem[];
+  lastMetricDate?: string | null;
+  hasLifetimeData?: boolean;
   totals: {
     spend: number;
     impressions: number;
@@ -317,6 +319,7 @@ function CampaignsPageContent() {
   const clientId = activeClientId ?? "all";
   const [selectedAccountId, setSelectedAccountId] = useState("all");
   const [activeNetwork, setActiveNetwork] = useState<CampaignNetwork>("all");
+  const [onlyWithResults, setOnlyWithResults] = useState(false);
   const [campaignSearch, setCampaignSearch] = useState("");
   const [page, setPage] = useState(1);
   const [metric, setMetric] = useState<Metric>("spend");
@@ -406,6 +409,10 @@ function CampaignsPageContent() {
       );
     }
 
+    if (onlyWithResults) {
+      list = list.filter((c) => c.spend > 0 || c.impressions > 0 || c.clicks > 0 || c.conversions > 0);
+    }
+
     if (campaignSearch.trim()) {
       const q = campaignSearch.toLowerCase().trim();
       list = list.filter(
@@ -416,12 +423,12 @@ function CampaignsPageContent() {
     }
 
     return list;
-  }, [data?.campaigns, activeNetwork, campaignSearch]);
+  }, [data?.campaigns, activeNetwork, onlyWithResults, campaignSearch]);
 
   // Al cambiar cualquier filtro se vuelve a la primera página; si no, se podría quedar en una página que ya no existe.
   useEffect(() => {
     setPage(1);
-  }, [activeNetwork, campaignSearch, clientId, selectedAccountId, days]);
+  }, [activeNetwork, onlyWithResults, campaignSearch, clientId, selectedAccountId, days]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCampaigns.length / CAMPAIGNS_PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -456,19 +463,24 @@ function CampaignsPageContent() {
 
         {/* Filters and Actions */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Selector de Días */}
-          <div className="flex rounded-full border border-[#E2E5EB] dark:border-[#242A35] bg-white dark:bg-[#121417] p-1 shadow-2xs">
-            {[7, 30, 90].map((d) => (
+          {/* Selector de Días + Histórico total */}
+          <div className="flex rounded-full border border-[#E2E5EB] dark:border-[#242A35] bg-white dark:bg-[#121417] p-1 shadow-2xs overflow-x-auto scrollbar-none max-w-full">
+            {[
+              { value: 7, label: "7 días" },
+              { value: 30, label: "30 días" },
+              { value: 90, label: "90 días" },
+              { value: 0, label: "Histórico" },
+            ].map((opt) => (
               <button
-                key={d}
-                onClick={() => setDays(d)}
-                className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                  days === d
+                key={opt.value}
+                onClick={() => setDays(opt.value)}
+                className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  days === opt.value
                     ? "bg-[#121417] text-amber-400 dark:bg-amber-400 dark:text-[#121417] shadow-xs"
                     : "text-[#667085] hover:text-[#121417] dark:hover:text-white"
                 }`}
               >
-                {d} días
+                {opt.label}
               </button>
             ))}
           </div>
@@ -636,6 +648,56 @@ function CampaignsPageContent() {
             )}
           </div>
 
+          {/* Aviso franco cuando el rango seleccionado está en ceros pero existen campañas/histórico */}
+          {days !== 0 && totals && totals.spend === 0 && totals.impressions === 0 && (data?.campaigns?.length ?? 0) > 0 && (
+            <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-200 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-bold">
+                    No hubo gasto ni impresiones en los últimos {days} días
+                    {data?.lastMetricDate
+                      ? ` (última actividad registrada: ${new Date(`${data.lastMetricDate}T00:00:00Z`).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })})`
+                      : ""}.
+                  </p>
+                  <p className="text-[11px] text-amber-900/80">
+                    {data?.hasLifetimeData || data?.lastMetricDate
+                      ? "Estas campañas están pausadas o corrieron antes de este periodo. Cambia a Histórico para ver sus resultados acumulados, o revisa en Conexiones si falta asignar otra cuenta publicitaria a esta marca."
+                      : "Posiblemente las campañas llevan tiempo pausadas o falta sincronizar sus totales desde Meta Ads."}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                {days < 90 && (
+                  <button
+                    type="button"
+                    onClick={() => setDays(90)}
+                    className="px-3 py-1.5 rounded-full bg-white border border-amber-300 text-amber-950 text-xs font-bold hover:bg-amber-100 cursor-pointer"
+                  >
+                    Ver 90 días
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDays(0)}
+                  className="px-3.5 py-1.5 rounded-full bg-[#121417] text-amber-400 text-xs font-bold hover:bg-black cursor-pointer"
+                >
+                  Ver Histórico
+                </button>
+                {!data?.hasLifetimeData && (
+                  <button
+                    type="button"
+                    onClick={handleSyncCampaigns}
+                    disabled={syncing}
+                    className="px-3 py-1.5 rounded-full bg-white border border-amber-300 text-amber-950 text-xs font-bold hover:bg-amber-100 cursor-pointer disabled:opacity-50"
+                  >
+                    {syncing ? "Sincronizando..." : "Sincronizar Meta"}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* KPI tiles */}
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
             {kpis.map((k) => (
@@ -779,26 +841,41 @@ function CampaignsPageContent() {
               )}
             </div>
 
-            {/* Buscador de campañas */}
-            <div className="relative min-w-[220px]">
-              <Search className="w-3.5 h-3.5 text-[#9C9890] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={campaignSearch}
-                onChange={(e) => setCampaignSearch(e.target.value)}
-                placeholder="Buscar campaña..."
-                className="w-full bg-[#F8F9FA] border border-[#EAECF0] rounded-lg pl-8 pr-7 py-1.5 text-xs text-[#101828] placeholder-[#9C9890] focus:outline-none focus:border-amber-500 focus:bg-white transition-colors"
-              />
-              {campaignSearch && (
-                <button
-                  type="button"
-                  onClick={() => setCampaignSearch("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[#9C9890] hover:text-[#101828] cursor-pointer"
-                  title="Limpiar búsqueda"
-                >
-                  ✕
-                </button>
-              )}
+            {/* Filtro rápido + Buscador de campañas */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setOnlyWithResults((prev) => !prev)}
+                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                  onlyWithResults
+                    ? "bg-amber-50 border-amber-300 text-amber-900"
+                    : "bg-[#F8F9FA] border-[#EAECF0] text-[#475467] hover:text-[#101828]"
+                }`}
+                title="Ocultar campañas en $0 sin impresiones ni clics en este periodo"
+              >
+                {onlyWithResults ? "✓ Con datos" : "Solo con datos"}
+              </button>
+
+              <div className="relative flex-1 md:min-w-[200px]">
+                <Search className="w-3.5 h-3.5 text-[#9C9890] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={campaignSearch}
+                  onChange={(e) => setCampaignSearch(e.target.value)}
+                  placeholder="Buscar campaña..."
+                  className="w-full bg-[#F8F9FA] border border-[#EAECF0] rounded-lg pl-8 pr-7 py-1.5 text-xs text-[#101828] placeholder-[#9C9890] focus:outline-none focus:border-amber-500 focus:bg-white transition-colors"
+                />
+                {campaignSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setCampaignSearch("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[#9C9890] hover:text-[#101828] cursor-pointer"
+                    title="Limpiar búsqueda"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 

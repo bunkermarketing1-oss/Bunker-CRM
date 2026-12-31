@@ -96,6 +96,8 @@ export const META_LEAD_NO_SMS_ACTIVITY_TITLE = "Lead recuperado de Meta sin SMS 
 
 /** Tope por petición a Graph API: más que esto es Meta caído, no una respuesta lenta. */
 export const META_GRAPH_TIMEOUT_MS = 20_000;
+/** Insights de cuentas con cientos de campañas tardan más en Meta Marketing API. */
+export const META_INSIGHTS_TIMEOUT_MS = 45_000;
 // La lista de conversaciones de Instagram es mucho más lenta en Meta que el resto de Graph: con 20 s se cortaba
 // siempre y la sincronización terminaba "sin conversaciones" sin avisar.
 export const META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS = 60_000;

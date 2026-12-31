@@ -3,7 +3,11 @@
  * Docs: https://developers.facebook.com/docs/marketing-apis
  */
 
-import { META_GRAPH_TIMEOUT_MS, META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS } from "@/lib/constants/integrations";
+import {
+  META_GRAPH_TIMEOUT_MS,
+  META_INSIGHTS_TIMEOUT_MS,
+  META_INSTAGRAM_CONVERSATIONS_TIMEOUT_MS,
+} from "@/lib/constants/integrations";
 import { resolveAppBaseUrl, sanitizeHost } from "@/lib/url";
 
 // Se reexporta para que la ruta del webhook siga importando todo lo de Meta desde aquí.
@@ -110,11 +114,15 @@ export async function probeMetaGraph(
 }
 
 /** Recorre la paginación cursor-based de Graph API. */
-async function graphFetchAll<T = any>(path: string, params: Record<string, string>): Promise<T[]> {
+async function graphFetchAll<T = any>(
+  path: string,
+  params: Record<string, string>,
+  timeoutMs: number = META_GRAPH_TIMEOUT_MS
+): Promise<T[]> {
   const items: T[] = [];
   let next: string | undefined = graphUrl(path, { limit: "200", ...params });
   while (next) {
-    const page: { data?: T[]; paging?: { next?: string } } = await graphFetch(next);
+    const page: { data?: T[]; paging?: { next?: string } } = await graphFetch(next, undefined, timeoutMs);
     items.push(...(page.data || []));
     next = page.paging?.next;
   }
@@ -233,15 +241,36 @@ export interface MetaCampaignInsight {
   actions?: { action_type: string; value: string }[];
 }
 
-/** Insights diarios por campaña para el rango indicado (máx. recomendado: 90 días). */
+/** Insights diarios por campaña para el rango indicado (con timeout ampliado para cuentas grandes). */
 export async function listMetaCampaignInsights(adAccountId: string, token: string, since: string, until: string) {
-  return graphFetchAll<MetaCampaignInsight>(`${adAccountId}/insights`, {
-    access_token: token,
-    level: "campaign",
-    time_increment: "1",
-    time_range: JSON.stringify({ since, until }),
-    fields: "campaign_id,spend,impressions,reach,clicks,actions",
-  });
+  return graphFetchAll<MetaCampaignInsight>(
+    `${adAccountId}/insights`,
+    {
+      access_token: token,
+      level: "campaign",
+      time_increment: "1",
+      time_range: JSON.stringify({ since, until }),
+      fields: "campaign_id,spend,impressions,reach,clicks,actions",
+    },
+    META_INSIGHTS_TIMEOUT_MS
+  );
+}
+
+/**
+ * Totales acumulados (`date_preset=maximum`) por campaña sin desglose diario: una sola consulta
+ * liviana para que campañas pausadas de hace más de 90 días también muestren inversión, CTR y leads.
+ */
+export async function listMetaCampaignLifetimeInsights(adAccountId: string, token: string) {
+  return graphFetchAll<MetaCampaignInsight>(
+    `${adAccountId}/insights`,
+    {
+      access_token: token,
+      level: "campaign",
+      date_preset: "maximum",
+      fields: "campaign_id,spend,impressions,reach,clicks,actions",
+    },
+    META_INSIGHTS_TIMEOUT_MS
+  );
 }
 
 // Acciones que el CRM considera "conversión". Solo tipos agregados: "lead" y

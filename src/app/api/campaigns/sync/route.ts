@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const summary = await syncMetaIntegration(metaIntegration.id);
+    const summary = await syncMetaIntegration(metaIntegration.id, { clientId: targetClientId });
 
     await prisma.integration.update({
       where: { id: metaIntegration.id },
