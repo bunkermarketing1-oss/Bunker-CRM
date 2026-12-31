@@ -11,6 +11,8 @@ import AiAssistantModal from "@/components/modals/AiAssistantModal";
 import { BunkerAssistantFab } from "@/components/assistant/BunkerAssistantFab";
 import { PwaInstallBanner } from "@/components/pwa/PwaInstallBanner";
 import { PwaInstallGuideModal } from "@/components/pwa/PwaInstallGuideModal";
+import { GlobalCallOverlay } from "@/components/calls/GlobalCallOverlay";
+import { VoiceCallProvider } from "@/context/VoiceCallContext";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useActiveClientId } from "@/hooks/useActiveClientId";
@@ -19,8 +21,17 @@ import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { usePathname, useRouter } from "next/navigation";
 import { ROUTES } from "@/lib/constants/routes";
 
-/** Estructura de las páginas autenticadas: menú lateral, barra superior, búsqueda ⌘K y Bunker Assistant. */
+/** Estructura de las páginas autenticadas: menú lateral, barra superior, llamadas persistentes, búsqueda ⌘K y Bunker Assistant. */
 export default function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <VoiceCallProvider>
+      <AppShellContent>{children}</AppShellContent>
+      <GlobalCallOverlay />
+    </VoiceCallProvider>
+  );
+}
+
+function AppShellContent({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { language } = useLanguage();
   const activeClientId = useActiveClientId();

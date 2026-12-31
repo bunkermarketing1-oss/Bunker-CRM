@@ -82,6 +82,26 @@ test("conference participant omits StatusCallbackEvent when no callback URL is c
   assert.equal(body.get("StatusCallback"), null);
 });
 
+test("invited 3-way conference participant does not end the call on exit and rings browser identity", () => {
+  const body = buildTwilioFormBody(
+    buildConferenceParticipantParams({
+      from: "+14697783339",
+      to: "client:u_admin2",
+      statusCallback: null,
+      timeoutSeconds: 25,
+      endConferenceOnExit: false,
+      startConferenceOnEnter: false,
+      earlyMedia: false,
+      beep: "onEnter",
+    })
+  );
+  assert.equal(body.get("To"), "client:u_admin2");
+  assert.equal(body.get("EndConferenceOnExit"), "false");
+  assert.equal(body.get("StartConferenceOnEnter"), "false");
+  assert.equal(body.get("EarlyMedia"), "false");
+  assert.equal(body.get("Beep"), "onEnter");
+});
+
 test("a listening supervisor is muted and never ends the call for the others", () => {
   const xml = conferenceTwiml({ name: "call_1", startConferenceOnEnter: false, endConferenceOnExit: false, muted: true });
   assert.match(xml, /startConferenceOnEnter="false" endConferenceOnExit="false" muted="true"/);

@@ -508,3 +508,77 @@ a {
     background: rgba(140, 146, 157, 0.58);
   }
 }
+
+/* ===== Pantalla nativa de llamada VoIP (estilo iOS / Android) ===== */
+@keyframes call-sonar {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  70% {
+    opacity: 0.22;
+  }
+  100% {
+    transform: scale(1.95);
+    opacity: 0;
+  }
+}
+@keyframes call-aurora-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) scale(1.12);
+    opacity: 0.85;
+  }
+}
+@keyframes call-wave-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+@keyframes call-answer-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55), 0 12px 28px -6px rgba(16, 185, 129, 0.5);
+  }
+  60% {
+    box-shadow: 0 0 0 18px rgba(16, 185, 129, 0), 0 12px 28px -6px rgba(16, 185, 129, 0.5);
+  }
+}
+
+.call-sonar-1 {
+  animation: call-sonar 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+.call-sonar-2 {
+  animation: call-sonar 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.8s infinite;
+}
+.call-sonar-3 {
+  animation: call-sonar 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) 1.6s infinite;
+}
+.call-aurora {
+  animation: call-aurora-float 6s ease-in-out infinite;
+}
+.call-wave-bar {
+  transform-origin: center;
+  animation: call-wave-bar 0.9s ease-in-out infinite;
+}
+.call-answer-glow {
+  animation: call-answer-glow 1.9s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call-sonar-1,
+  .call-sonar-2,
+  .call-sonar-3,
+  .call-aurora,
+  .call-wave-bar,
+  .call-answer-glow {
+    animation: none;
+  }
+}

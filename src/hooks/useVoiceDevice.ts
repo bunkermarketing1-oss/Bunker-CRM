@@ -24,7 +24,7 @@ export interface IncomingCallInfo {
 
 async function fetchToken(): Promise<{ token: string } | { error: string }> {
   try {
-    const res = await fetch("/api/voice/token");
+    const res = await fetch("/api/voice/token", { cache: "no-store" });
     const json = await res.json();
     return json.success ? { token: json.token } : { error: json.error || "No se pudo habilitar el teléfono." };
   } catch (err) {
@@ -32,21 +32,79 @@ async function fetchToken(): Promise<{ token: string } | { error: string }> {
   }
 }
 
-/**
- * Teléfono del navegador (Twilio Voice SDK): registra el dispositivo, hace y recibe
- * llamadas, y renueva el token antes de que expire. El SDK se carga solo en el cliente.
- */
+/** Tono suave estilo celular para llamadas entrantes (Web Audio API, sin archivos externos). */
+function startIncomingRingtone(): () => void {
+  if (typeof window === "undefined") return () => {};
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return () => {};
+
+  let stopped = false;
+  let ctx: AudioContext | null = null;
+  let timer: ReturnType<typeof setInterval> | null = null;
+
+  const playPulse = () => {
+    if (stopped) return;
+    try {
+      if (!ctx) ctx = new AudioCtx();
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      const now = ctx.currentTime;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.09, now + 0.04);
+      gain.gain.setValueAtTime(0.09, now + 0.65);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+      gain.connect(ctx.destination);
+
+      for (const freq of [440, 480]) {
+        const osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        osc.connect(gain);
+        osc.start(now);
+        osc.stop(now + 0.82);
+      }
+    } catch {
+      // El navegador puede bloquear audio hasta que haya interacción del usuario.
+    }
+  };
+
+  playPulse();
+  timer = setInterval(playPulse, 2400);
+
+  return () => {
+    stopped = true;
+    if (timer) clearInterval(timer);
+    if (ctx) {
+      ctx.close().catch(() => {});
+      ctx = null;
+    }
+  };
+}
+
 export interface UseVoiceDeviceOptions {
   onCallStarted?: () => void;
-  onCallEnded?: () => void;
+  onCallEnded?: (endedCallId: string | null) => void;
   /**
    * false = solo para salir (p. ej. escuchar desde la vista del equipo): no registra el
    * dispositivo, así las entrantes no timbran en una pantalla que no tiene cómo contestarlas.
    */
   receiveIncoming?: boolean;
+  /** Permite diferir el registro hasta que el usuario esté autenticado. */
+  enabled?: boolean;
 }
 
-export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = true }: UseVoiceDeviceOptions = {}) {
+/**
+ * Teléfono del navegador (Twilio Voice SDK): registra el dispositivo, hace y recibe
+ * llamadas, controla silencio/altavoz y renueva el token antes de que expire.
+ */
+export function useVoiceDevice({
+  onCallStarted,
+  onCallEnded,
+  receiveIncoming = true,
+  enabled = true,
+}: UseVoiceDeviceOptions = {}) {
   const deviceRef = useRef<Device | null>(null);
   const callRef = useRef<Call | null>(null);
   const incomingRef = useRef<Call | null>(null);
@@ -59,12 +117,14 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<ActiveCallInfo | null>(null);
   const [incoming, setIncoming] = useState<IncomingCallInfo | null>(null);
+  const [speakerOn, setSpeakerOn] = useState(false);
 
-  const clearCall = useCallback(() => {
+  const clearCall = useCallback((endedCallId: string | null) => {
     callRef.current = null;
     setActive(null);
+    setSpeakerOn(false);
     setPhase(deviceRef.current ? "ready" : "unavailable");
-    onEndedRef.current?.();
+    onEndedRef.current?.(endedCallId);
   }, []);
 
   const trackCall = useCallback(
@@ -74,12 +134,15 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
       setPhase("connecting");
       onStartedRef.current?.();
 
+      let terminated = false;
       const handleTermination = () => {
+        if (terminated) return;
+        terminated = true;
         // Un supervisor al salir nunca debe colgar la llamada entre el asesor y el lead.
         if (info.callId && !info.monitorMode) {
           fetch(`/api/voice/calls/${info.callId}/hangup`, { method: "POST" }).catch(() => {});
         }
-        clearCall();
+        clearCall(info.callId);
       };
 
       call.on("accept", () => {
@@ -99,8 +162,20 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
     [clearCall]
   );
 
+  // Tono de timbrado mientras hay una llamada entrante esperando respuesta.
   useEffect(() => {
+    if (phase !== "incoming") return;
+    return startIncomingRingtone();
+  }, [phase]);
+
+  useEffect(() => {
+    if (!enabled) {
+      setPhase("unavailable");
+      return;
+    }
+
     let cancelled = false;
+    setPhase("loading");
 
     (async () => {
       const result = await fetchToken();
@@ -132,7 +207,10 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
           return;
         }
         incomingRef.current = call;
-        setIncoming({ callId: call.customParameters.get("callId") ?? null, from: call.parameters.From ?? "Número desconocido" });
+        setIncoming({
+          callId: call.customParameters.get("callId") ?? null,
+          from: call.parameters.From ?? "Número desconocido",
+        });
         setPhase("incoming");
         const clearIncoming = () => {
           incomingRef.current = null;
@@ -162,7 +240,7 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
       deviceRef.current?.destroy();
       deviceRef.current = null;
     };
-  }, [receiveIncoming]);
+  }, [receiveIncoming, enabled]);
 
   const callTarget = useCallback(
     async (target: { leadId?: string; phone?: string; name?: string; clientId?: string | null }, label: string) => {
@@ -192,10 +270,7 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
     [trackCall]
   );
 
-  const callLead = useCallback(
-    (leadId: string, label: string) => callTarget({ leadId }, label),
-    [callTarget]
-  );
+  const callLead = useCallback((leadId: string, label: string) => callTarget({ leadId }, label), [callTarget]);
 
   const monitor = useCallback(
     async (callId: string, mode: MonitorMode, label: string) => {
@@ -220,7 +295,7 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
     setIncoming(null);
     trackCall(call, {
       callId,
-      label: call.parameters.From ?? "Entrante",
+      label: callId ? call.parameters.From ?? "Llamada entrante" : `Conferencia · ${call.parameters.From ?? "Bunker"}`,
       direction: CALL_DIRECTION.INBOUND,
       monitorMode: null,
     });
@@ -237,6 +312,7 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
   }, [trackCall]);
 
   const rejectIncoming = useCallback(() => incomingRef.current?.reject(), []);
+
   const hangup = useCallback(() => {
     const activeCallId = active?.callId;
     const isMonitor = Boolean(active?.monitorMode);
@@ -245,10 +321,29 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
       fetch(`/api/voice/calls/${activeCallId}/hangup`, { method: "POST" }).catch(() => {});
     }
   }, [active?.callId, active?.monitorMode]);
+
   const toggleMute = useCallback(() => {
     const call = callRef.current;
     if (call) call.mute(!call.isMuted());
   }, []);
+
+  const toggleSpeaker = useCallback(async () => {
+    const next = !speakerOn;
+    setSpeakerOn(next);
+    const device = deviceRef.current;
+    if (!device?.audio?.isOutputSelectionSupported) return;
+    try {
+      const devices = Array.from(device.audio.availableOutputDevices.values());
+      const preferred = next
+        ? devices.find((d) => /speaker|altavoz|communications/i.test(d.label)) ?? devices[devices.length - 1]
+        : devices.find((d) => d.deviceId === "default") ?? devices[0];
+      if (preferred) {
+        await device.audio.speakerDevices.set(preferred.deviceId);
+      }
+    } catch {
+      // En iOS/Android PWA el sistema operativo gestiona la salida de altavoz.
+    }
+  }, [speakerOn]);
 
   const sendDigits = useCallback((digits: string) => {
     const call = callRef.current;
@@ -257,5 +352,20 @@ export function useVoiceDevice({ onCallStarted, onCallEnded, receiveIncoming = t
     }
   }, []);
 
-  return { phase, error, active, incoming, callLead, callTarget, monitor, acceptIncoming, rejectIncoming, hangup, toggleMute, sendDigits };
+  return {
+    phase,
+    error,
+    active,
+    incoming,
+    speakerOn,
+    callLead,
+    callTarget,
+    monitor,
+    acceptIncoming,
+    rejectIncoming,
+    hangup,
+    toggleMute,
+    toggleSpeaker,
+    sendDigits,
+  };
 }

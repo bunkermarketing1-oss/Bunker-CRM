@@ -49,6 +49,18 @@ export const claimCallSchema = z.object({
   agentCallSid: z.string().regex(TWILIO_CALL_SID_PATTERN, "Identificador de llamada inválido.").nullable().default(null),
 });
 
+export const inviteCallParticipantSchema = z
+  .object({
+    userId: z.string().uuid("Usuario inválido.").optional(),
+    leadId: z.string().uuid("Contacto inválido.").optional(),
+    phone: z.string().trim().min(6, "Número telefónico demasiado corto.").max(30).optional(),
+    name: z.string().trim().max(80).optional(),
+  })
+  .refine((data) => Boolean(data.userId || data.leadId || data.phone), {
+    message: "Elige un administrador del equipo, un contacto o escribe un número telefónico.",
+  });
+
 export type CreatePhoneLineInput = z.infer<typeof createPhoneLineSchema>;
 export type UpdatePhoneLineInput = z.infer<typeof updatePhoneLineSchema>;
 export type StartCallInput = z.infer<typeof startCallSchema>;
+export type InviteCallParticipantInput = z.infer<typeof inviteCallParticipantSchema>;

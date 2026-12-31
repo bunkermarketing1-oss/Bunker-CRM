@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { canMonitorCall, ROLES } from "@/lib/roles";
-import { clientBelongsToOrg } from "@/lib/validation-helpers";
+import { clientBelongsToOrg, isUserAllowedInScope } from "@/lib/validation-helpers";
 import {
   addConferenceParticipant,
   announceToConference,
@@ -40,7 +40,7 @@ import {
   type CallStatus,
   type MonitorMode,
 } from "@/lib/constants/voice";
-import type { CreatePhoneLineInput, UpdatePhoneLineInput, StartCallInput } from "@/lib/validations/voice";
+import type { CreatePhoneLineInput, InviteCallParticipantInput, StartCallInput, UpdatePhoneLineInput } from "@/lib/validations/voice";
 import type { TenantScope } from "@/types/tenant";
 import type { CallSummary, PhoneLineSummary } from "@/types/voice";
 
@@ -589,6 +589,208 @@ async function joinAsSupervisor(userId: string, callId: string, mode: MonitorMod
     muted: mode === MONITOR_MODE.LISTEN,
     coach: mode === MONITOR_MODE.WHISPER ? call.agentCallSid : null,
   });
+}
+
+/** Consulta ligera del estado de una llamada (para la pantalla de llamada activa global). */
+export async function getCallStatusById(scope: TenantScope, callId: string) {
+  const call = await prisma.call.findFirst({
+    where: { id: callId, ...scopeWhere(scope) },
+    select: {
+      id: true,
+      status: true,
+      direction: true,
+      fromNumber: true,
+      toNumber: true,
+      answeredAt: true,
+      endedAt: true,
+      durationSec: true,
+      conferenceName: true,
+      lead: { select: { name: true } },
+    },
+  });
+  if (!call) throw new CallError("Llamada no encontrada.", 404);
+  return {
+    id: call.id,
+    status: call.status as CallStatus,
+    direction: call.direction as CallSummary["direction"],
+    fromNumber: call.fromNumber,
+    toNumber: call.toNumber,
+    answeredAt: call.answeredAt?.toISOString() ?? null,
+    endedAt: call.endedAt?.toISOString() ?? null,
+    durationSec: call.durationSec,
+    canInvite: Boolean(call.conferenceName && !FINAL_CALL_STATUSES.includes(call.status as CallStatus)),
+    leadName: call.lead?.name ?? null,
+  };
+}
+
+export interface InvitedParticipantResult {
+  participantCallSid: string;
+  label: string;
+  detail: string | null;
+  kind: "team" | "contact";
+}
+
+/**
+ * Invita a un tercer participante (otro administrador/asesor del equipo o un contacto/teléfono)
+ * a la conferencia activa en 3 vías. `EndConferenceOnExit=false` asegura que si el invitado
+ * cuelga, la llamada principal sigue intacta.
+ */
+export async function inviteCallParticipant(
+  scope: TenantScope,
+  callerUserId: string,
+  callId: string,
+  input: InviteCallParticipantInput
+): Promise<InvitedParticipantResult> {
+  await ensureTwilioRuntimeConfig();
+  if (!getTwilioVoiceConfig()) {
+    throw new CallError("La telefonía no está configurada en este entorno.", 503);
+  }
+
+  const call = await prisma.call.findFirst({
+    where: { id: callId, ...scopeWhere(scope) },
+    select: {
+      id: true,
+      organizationId: true,
+      clientId: true,
+      status: true,
+      fromNumber: true,
+      conferenceName: true,
+    },
+  });
+  if (!call) throw new CallError("Llamada no encontrada.", 404);
+
+  if (FINAL_CALL_STATUSES.includes(call.status as CallStatus)) {
+    throw new CallError("Esta llamada ya finalizó.", 409);
+  }
+  if (!call.conferenceName) {
+    throw new CallError("Solo las llamadas salientes en conferencia permiten agregar un tercer participante.", 400);
+  }
+
+  // Caso 1: Invitar a un administrador o asesor del equipo (timbra directo en su Bunker App / navegador)
+  if (input.userId) {
+    if (input.userId === callerUserId) {
+      throw new CallError("Ya estás conectado en esta llamada.", 400);
+    }
+    const allowed = await isUserAllowedInScope(
+      scope.organizationId,
+      input.userId,
+      scope.clientId ?? null
+    );
+    if (!allowed) {
+      throw new CallError("Ese usuario no pertenece a tu equipo o no está activo.", 404);
+    }
+    const targetUser = await prisma.user.findUnique({
+      where: { id: input.userId },
+      select: { id: true, name: true, email: true },
+    });
+    if (!targetUser) throw new CallError("Usuario no encontrado.", 404);
+
+    try {
+      const participantCallSid = await addConferenceParticipant({
+        conferenceName: call.conferenceName,
+        from: call.fromNumber,
+        to: `client:${identityFor(targetUser.id)}`,
+        statusCallback: null,
+        timeoutSeconds: INBOUND_RING_SECONDS,
+        endConferenceOnExit: false,
+        startConferenceOnEnter: false,
+        earlyMedia: false,
+        beep: "onEnter",
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          organizationId: call.organizationId,
+          userId: callerUserId,
+          action: "call_participant_invited",
+          entityType: "Call",
+          entityId: call.id,
+          detailsJson: JSON.stringify({ kind: "team", invitedUserId: targetUser.id, participantCallSid }),
+        },
+      });
+
+      return {
+        participantCallSid,
+        label: targetUser.name,
+        detail: targetUser.email,
+        kind: "team",
+      };
+    } catch (error) {
+      console.error(`Llamada ${call.id}: error al invitar al usuario ${targetUser.id}:`, error);
+      throw new CallError("No se pudo llamar al usuario invitado. Verifica que tenga el CRM abierto.", 503);
+    }
+  }
+
+  // Caso 2: Invitar a un contacto/prospecto del CRM o número telefónico externo
+  let toNumber: string | null = null;
+  let label = input.name?.trim() || "";
+
+  if (input.leadId) {
+    const lead = await prisma.lead.findFirst({
+      where: { id: input.leadId, isDeleted: false, ...scopeWhere(scope) },
+      select: { id: true, name: true, normalizedPhone: true },
+    });
+    if (!lead) throw new CallError("Contacto no encontrado en tu marca.", 404);
+    if (!lead.normalizedPhone) {
+      throw new CallError("Ese contacto no tiene un número en formato internacional válido.", 400);
+    }
+    toNumber = lead.normalizedPhone;
+    label = lead.name;
+  } else if (input.phone) {
+    const phoneCheck = validateAndNormalizePhone(input.phone);
+    if (!phoneCheck.isValid || !phoneCheck.normalized) {
+      throw new CallError(phoneCheck.error || "Número inválido. Usa prefijo de país (ej: +573001234567).", 400);
+    }
+    toNumber = phoneCheck.normalized;
+    label = label || phoneCheck.formatted || toNumber;
+  }
+
+  if (!toNumber) {
+    throw new CallError("Indica un contacto o un número telefónico válido.", 400);
+  }
+  if (!isAllowedCallDestination(toNumber, callDestinationPolicy())) {
+    throw new CallError("No se permiten llamadas a ese país o tipo de línea.", 400);
+  }
+  await assertOutboundRateLimit(scope.organizationId, callerUserId, call.clientId);
+
+  try {
+    const participantCallSid = await addConferenceParticipant({
+      conferenceName: call.conferenceName,
+      from: call.fromNumber,
+      to: toNumber,
+      statusCallback: null,
+      timeoutSeconds: 35,
+      endConferenceOnExit: false,
+      startConferenceOnEnter: false,
+      earlyMedia: false,
+      beep: "onEnter",
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        organizationId: call.organizationId,
+        userId: callerUserId,
+        action: "call_participant_invited",
+        entityType: "Call",
+        entityId: call.id,
+        detailsJson: JSON.stringify({ kind: "contact", toNumber, leadId: input.leadId ?? null, participantCallSid }),
+      },
+    });
+
+    return {
+      participantCallSid,
+      label,
+      detail: toNumber,
+      kind: "contact",
+    };
+  } catch (error) {
+    const code = error instanceof TwilioApiError ? error.code : undefined;
+    console.error(`Llamada ${call.id}: error al invitar a ${toNumber}:`, error);
+    if (code === 21215) {
+      throw new CallError("Twilio tiene bloqueadas las llamadas hacia ese país en Geo Permissions.", 400);
+    }
+    throw new CallError("No se pudo conectar al contacto invitado. Intenta de nuevo.", 503);
+  }
 }
 
 /** Cuelga una llamada en curso (asesor o admin dentro de su scope). */

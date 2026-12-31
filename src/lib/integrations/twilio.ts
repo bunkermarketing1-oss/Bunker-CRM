@@ -562,11 +562,14 @@ export interface AddParticipantInput {
   to: string;
   statusCallback: string | null;
   timeoutSeconds: number;
+  endConferenceOnExit?: boolean;
+  startConferenceOnEnter?: boolean;
+  earlyMedia?: boolean;
+  beep?: "true" | "false" | "onEnter" | "onExit";
 }
 
 /**
- * Le marca al lead y lo mete a la conferencia (la crea si aún no existe). Si el lead
- * cuelga, la conferencia termina para todos.
+ * Le marca al lead (o a un participante invitado) y lo mete a la conferencia.
  * Docs: https://www.twilio.com/docs/voice/api/conference-participant-resource
  */
 export async function addConferenceParticipant(input: AddParticipantInput) {

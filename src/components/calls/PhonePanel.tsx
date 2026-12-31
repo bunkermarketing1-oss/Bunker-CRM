@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Smartphone,
   Megaphone,
+  Maximize2,
   X,
 } from "lucide-react";
 import { CALL_DIRECTION, CALL_STATUS, MONITOR_MODE, type CallStatus } from "@/lib/constants/voice";
@@ -32,6 +33,8 @@ export interface PhonePanelProps {
   /** Aviso claro si la última llamada saliente no conectó (`no_answer`, `busy`, `failed`). */
   outcomeNotice?: string | null;
   onDismissNotice?: () => void;
+  /** Abre la pantalla completa nativa de llamada cuando está minimizada. */
+  onExpandCall?: () => void;
   incoming: IncomingCallInfo | null;
   leads: CallableLead[];
   initialPhone?: string | null;
@@ -367,6 +370,18 @@ export function PhonePanel(props: PhonePanelProps) {
             >
               <Hash className="w-5 h-5" />
             </button>
+
+            {props.onExpandCall && (
+              <button
+                type="button"
+                onClick={props.onExpandCall}
+                aria-label="Abrir pantalla completa de llamada"
+                className={`${roundButton} bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/35`}
+                title="Pantalla completa e invitar participantes"
+              >
+                <Maximize2 className="w-4 h-4" />
+              </button>
+            )}
 
             <button
               type="button"

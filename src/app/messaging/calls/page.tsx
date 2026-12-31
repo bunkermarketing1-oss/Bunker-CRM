@@ -4,13 +4,13 @@ import React, { Suspense, useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { Phone, RefreshCw, Building2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { CALL_DIRECTION, CALL_STATUS } from "@/lib/constants/voice";
+import { CALL_STATUS } from "@/lib/constants/voice";
 import { useCalls } from "@/hooks/useCalls";
 import { useCallableLeads } from "@/hooks/useCallableLeads";
 import { usePhoneLines } from "@/hooks/usePhoneLines";
 import { useActiveClientId } from "@/hooks/useActiveClientId";
 import { useClientOptions } from "@/hooks/useClientOptions";
-import { useVoiceDevice } from "@/hooks/useVoiceDevice";
+import { useVoiceCall } from "@/context/VoiceCallContext";
 import { PhonePanel } from "@/components/calls/PhonePanel";
 import { LiveCallsPanel } from "@/components/calls/LiveCallsPanel";
 import { CallHistoryList } from "@/components/calls/CallHistoryList";
@@ -47,45 +47,42 @@ function CallsContent() {
     }
   }, [urlClientId]);
 
-  // Teléfono del navegador
-  const device = useVoiceDevice({
-    onCallStarted: () => {
-      refreshCalls();
-    },
-    onCallEnded: () => {
-      refreshCalls();
-      // Refrescos desfasados para atrapar el webhook de duración y grabación de Twilio
-      setTimeout(refreshCalls, 1500);
-      setTimeout(refreshCalls, 3500);
-    },
-    receiveIncoming: true,
-  });
+  // Teléfono persistente global (no se corta al minimizar o navegar por el CRM)
+  const device = useVoiceCall();
+  const { subscribeCallEvents } = device;
 
   const { calls, liveCalls, loading: callsLoading, refresh: refreshCalls } = useCalls(
     selectedClientId,
     Boolean(device.active)
   );
-  const [lastOutboundCallId, setLastOutboundCallId] = useState<string | null>(null);
-  const [dismissedNoticeId, setDismissedNoticeId] = useState<string | null>(null);
 
+  // Refresca el historial cuando una llamada inicia o finaliza (con desfase para atrapar webhooks de Twilio).
   useEffect(() => {
-    if (device.active?.callId && !device.active.monitorMode && device.active.direction === CALL_DIRECTION.OUTBOUND) {
-      setLastOutboundCallId(device.active.callId);
-      setDismissedNoticeId(null);
-    }
-  }, [device.active]);
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const unsubscribe = subscribeCallEvents((event) => {
+      refreshCalls();
+      if (event === "ended") {
+        timers.push(setTimeout(refreshCalls, 1500));
+        timers.push(setTimeout(refreshCalls, 3500));
+      }
+    });
+    return () => {
+      unsubscribe();
+      timers.forEach((t) => clearTimeout(t));
+    };
+  }, [subscribeCallEvents, refreshCalls]);
 
   const activeCallStatus = useMemo(() => {
+    if (device.activeCallStatus) return device.activeCallStatus;
     const id = device.active?.callId;
     if (!id) return null;
     const match = liveCalls.find((c) => c.id === id) ?? calls.find((c) => c.id === id);
     return match?.status ?? null;
-  }, [device.active?.callId, liveCalls, calls]);
+  }, [device.activeCallStatus, device.active?.callId, liveCalls, calls]);
 
   const outcomeNotice = useMemo(() => {
-    if (device.active || !lastOutboundCallId || lastOutboundCallId === dismissedNoticeId) return null;
-    const lastCall = calls.find((c) => c.id === lastOutboundCallId);
-    if (!lastCall) return null;
+    if (device.active || !device.lastEndedCall) return null;
+    const lastCall = device.lastEndedCall;
 
     if (lastCall.status === CALL_STATUS.NO_ANSWER) {
       const isInternationalFromUs = lastCall.fromNumber.startsWith("+1") && !lastCall.toNumber.startsWith("+1");
@@ -100,7 +97,7 @@ function CallsContent() {
       return `La operadora no pudo conectar con ${lastCall.toNumber}. Revisa el prefijo internacional y los permisos de voz en Twilio.`;
     }
     return null;
-  }, [device.active, lastOutboundCallId, dismissedNoticeId, calls]);
+  }, [device.active, device.lastEndedCall]);
 
   const leads = useCallableLeads(selectedClientId);
   const { lines, create: createLine, update: updateLine } = usePhoneLines(isAdmin);
@@ -160,7 +157,8 @@ function CallsContent() {
             active={device.active}
             activeCallStatus={activeCallStatus}
             outcomeNotice={outcomeNotice}
-            onDismissNotice={() => setDismissedNoticeId(lastOutboundCallId)}
+            onDismissNotice={device.dismissEndedNotice}
+            onExpandCall={device.expand}
             incoming={device.incoming}
             leads={leads}
             initialPhone={urlPhone}

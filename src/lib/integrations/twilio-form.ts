@@ -13,6 +13,11 @@ export interface ConferenceParticipantFormInput {
   to: string;
   statusCallback: string | null;
   timeoutSeconds: number;
+  /** `true` para la pierna principal del lead; `false` para invitados en 3 vías (no cuelgan la llamada al salir). */
+  endConferenceOnExit?: boolean;
+  startConferenceOnEnter?: boolean;
+  earlyMedia?: boolean;
+  beep?: "true" | "false" | "onEnter" | "onExit";
 }
 
 /**
@@ -38,9 +43,11 @@ export function buildConferenceParticipantParams(input: ConferenceParticipantFor
   return {
     From: input.from,
     To: input.to,
-    EarlyMedia: "true",
-    Beep: "false",
-    EndConferenceOnExit: "true",
+    EarlyMedia: input.earlyMedia === false ? "false" : "true",
+    Beep: input.beep ?? "false",
+    EndConferenceOnExit: input.endConferenceOnExit === false ? "false" : "true",
+    StartConferenceOnEnter:
+      input.startConferenceOnEnter !== undefined ? String(input.startConferenceOnEnter) : undefined,
     Timeout: String(input.timeoutSeconds),
     StatusCallback: input.statusCallback ?? undefined,
     StatusCallbackEvent: input.statusCallback ? TWILIO_PARTICIPANT_CALLBACK_EVENTS : undefined,

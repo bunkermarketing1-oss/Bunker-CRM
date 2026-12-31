@@ -17,7 +17,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useTeamLive } from "@/hooks/useTeamLive";
 import { useActiveClientId } from "@/hooks/useActiveClientId";
 import { useClientOptions } from "@/hooks/useClientOptions";
-import { useVoiceDevice } from "@/hooks/useVoiceDevice";
+import { useVoiceCall } from "@/context/VoiceCallContext";
 import { AdvisorLiveTable } from "@/components/team/AdvisorLiveTable";
 import { LiveCallsPanel } from "@/components/calls/LiveCallsPanel";
 import { MonitorSessionBar } from "@/components/team/MonitorSessionBar";
@@ -82,12 +82,14 @@ function TeamLiveContent() {
 
   const { view, loading, error, refresh } = useTeamLive(selectedClientId);
 
-  const device = useVoiceDevice({
-    onCallEnded: () => {
-      refresh();
-    },
-    receiveIncoming: false,
-  });
+  const device = useVoiceCall();
+  const { subscribeCallEvents } = device;
+
+  useEffect(() => {
+    return subscribeCallEvents((event) => {
+      if (event === "ended") refresh();
+    });
+  }, [subscribeCallEvents, refresh]);
 
   const handleDeleteAdvisor = async () => {
     if (!advisorToDelete) return;
