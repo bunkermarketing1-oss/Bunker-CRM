@@ -4,6 +4,7 @@ import {
   composeMetaMessageBody,
   extractMetaGraphMessageContent,
   extractMetaWebhookContent,
+  isMetaPlaceholderBody,
 } from "../src/lib/meta-attachments.ts";
 
 test("webhook de Instagram extrae tarjetas template (elements) en vez de guardar solo [TEMPLATE]", () => {
@@ -103,4 +104,31 @@ test("sincronización de Graph API recupera video_data, story, sticker y shares 
     composeMetaMessageBody(messengerSticker, messengerSticker.mediaUrls),
     "https://scontent.xx.fbcdn.net/v/sticker.png"
   );
+});
+
+test("sincronización extrae generic_template de Instagram (título, foto y CTA) y detecta marcadores reparables", () => {
+  const tplMsg = extractMetaGraphMessageContent({
+    id: "ig_tpl",
+    created_time: "2026-12-31T04:16:59Z",
+    attachments: {
+      data: [
+        {
+          generic_template: {
+            title: "Aquí va la guía",
+            media_url: "https://scontent.cdninstagram.com/v/guia.jpg",
+            cta: [{ title: "Leer", url: "https://my.manychat.com/r?x=1", type: "web_url" }],
+          },
+        },
+      ],
+    },
+  });
+
+  assert.deepEqual(tplMsg.textLines, ["Aquí va la guía"]);
+  assert.deepEqual(tplMsg.mediaUrls, [
+    "https://scontent.cdninstagram.com/v/guia.jpg",
+    "https://my.manychat.com/r?x=1",
+  ]);
+  assert.equal(isMetaPlaceholderBody("[Mensaje multimedia]"), true);
+  assert.equal(isMetaPlaceholderBody("[TEMPLATE]"), true);
+  assert.equal(isMetaPlaceholderBody("Hola mundo"), false);
 });

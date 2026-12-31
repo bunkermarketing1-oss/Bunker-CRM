@@ -41,6 +41,12 @@ function ExpiredMediaNotice({ label, isOutbound }: { label: string; isOutbound: 
  */
 function DynamicMetaMedia({ url, isOutbound }: { url: string; isOutbound: boolean }) {
   const [stage, setStage] = useState<"img" | "video" | "audio" | "expired">("img");
+  const [loaded, setLoaded] = useState(false);
+
+  React.useEffect(() => {
+    setStage("img");
+    setLoaded(false);
+  }, [url]);
 
   if (stage === "expired") {
     return <ExpiredMediaNotice label="Archivo multimedia expirado en Meta" isOutbound={isOutbound} />;
@@ -86,10 +92,13 @@ function DynamicMetaMedia({ url, isOutbound }: { url: string; isOutbound: boolea
       <img
         src={url}
         alt="Archivo multimedia"
-        className="rounded-lg max-h-72 w-auto max-w-full object-cover border border-black/10 cursor-pointer hover:opacity-95 transition-opacity shadow-xs"
+        referrerPolicy="no-referrer"
+        className={`rounded-lg max-h-72 w-auto max-w-full object-cover border border-black/10 cursor-pointer hover:opacity-95 transition-opacity shadow-xs ${
+          loaded ? "" : "min-h-[120px] min-w-[160px] bg-black/5 dark:bg-white/10"
+        }`}
+        onLoad={() => setLoaded(true)}
         onClick={() => window.open(url, "_blank")}
         onError={() => setStage("video")}
-        loading="lazy"
       />
       <button
         type="button"
@@ -106,6 +115,12 @@ function DynamicMetaMedia({ url, isOutbound }: { url: string; isOutbound: boolea
 
 function SafeImageAttachment({ url, isOutbound }: { url: string; isOutbound: boolean }) {
   const [fallback, setFallback] = useState<"img" | "video" | "expired">("img");
+  const [loaded, setLoaded] = useState(false);
+
+  React.useEffect(() => {
+    setFallback("img");
+    setLoaded(false);
+  }, [url]);
 
   if (fallback === "expired") {
     return <ExpiredMediaNotice label="Imagen expirada o no disponible" isOutbound={isOutbound} />;
@@ -131,10 +146,13 @@ function SafeImageAttachment({ url, isOutbound }: { url: string; isOutbound: boo
       <img
         src={url}
         alt="Fotografía adjunta"
-        className="rounded-lg max-h-72 w-auto max-w-full object-cover border border-black/10 cursor-pointer hover:opacity-95 transition-opacity shadow-xs"
+        referrerPolicy="no-referrer"
+        className={`rounded-lg max-h-72 w-auto max-w-full object-cover border border-black/10 cursor-pointer hover:opacity-95 transition-opacity shadow-xs ${
+          loaded ? "" : "min-h-[120px] min-w-[160px] bg-black/5 dark:bg-white/10"
+        }`}
+        onLoad={() => setLoaded(true)}
         onClick={() => window.open(url, "_blank")}
         onError={() => setFallback(isMetaCdnMediaUrl(url) ? "video" : "expired")}
-        loading="lazy"
       />
       <button
         type="button"
@@ -151,6 +169,10 @@ function SafeImageAttachment({ url, isOutbound }: { url: string; isOutbound: boo
 
 function SafeVideoAttachment({ url, isOutbound }: { url: string; isOutbound: boolean }) {
   const [failed, setFailed] = useState(false);
+
+  React.useEffect(() => {
+    setFailed(false);
+  }, [url]);
 
   if (failed) {
     return <ExpiredMediaNotice label="Video expirado o no disponible" isOutbound={isOutbound} />;
@@ -172,6 +194,10 @@ function SafeVideoAttachment({ url, isOutbound }: { url: string; isOutbound: boo
 
 function SafeAudioAttachment({ url, isOutbound }: { url: string; isOutbound: boolean }) {
   const [failed, setFailed] = useState(false);
+
+  React.useEffect(() => {
+    setFailed(false);
+  }, [url]);
 
   if (failed) {
     return <ExpiredMediaNotice label="Audio expirado o no disponible" isOutbound={isOutbound} />;
@@ -205,30 +231,33 @@ export function MessageContent({ body, isOutbound }: MessageContentProps) {
     <div className="space-y-2">
       {parts.map((part, idx) => {
         if (SINGLE_URL_RE.test(part)) {
-          const kind = classifyInboxMediaUrl(part);
+          // Limpiar paréntesis o signos de puntuación pegados al final de un enlace dentro de texto normal.
+          const cleanUrl = part.replace(/[)\],.;]+$/, "");
+          const trailingPunct = part.slice(cleanUrl.length);
+          const kind = classifyInboxMediaUrl(cleanUrl);
 
           if (kind === "expired_whatsapp") {
             return <ExpiredMediaNotice key={idx} label="Archivo de WhatsApp no disponible" isOutbound={isOutbound} />;
           }
           if (kind === "image") {
-            return <SafeImageAttachment key={idx} url={part} isOutbound={isOutbound} />;
+            return <SafeImageAttachment key={cleanUrl + idx} url={cleanUrl} isOutbound={isOutbound} />;
           }
           if (kind === "video") {
-            return <SafeVideoAttachment key={idx} url={part} isOutbound={isOutbound} />;
+            return <SafeVideoAttachment key={cleanUrl + idx} url={cleanUrl} isOutbound={isOutbound} />;
           }
           if (kind === "audio") {
-            return <SafeAudioAttachment key={idx} url={part} isOutbound={isOutbound} />;
+            return <SafeAudioAttachment key={cleanUrl + idx} url={cleanUrl} isOutbound={isOutbound} />;
           }
           if (kind === "meta_dynamic") {
-            return <DynamicMetaMedia key={idx} url={part} isOutbound={isOutbound} />;
+            return <DynamicMetaMedia key={cleanUrl + idx} url={cleanUrl} isOutbound={isOutbound} />;
           }
           if (kind === "instagram_link") {
-            const label = describeInstagramLink(part);
-            const isReel = part.toLowerCase().includes("/reel");
+            const label = describeInstagramLink(cleanUrl);
+            const isReel = cleanUrl.toLowerCase().includes("/reel");
             return (
               <a
                 key={idx}
-                href={part}
+                href={cleanUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs font-medium transition my-1 max-w-full overflow-hidden ${
@@ -253,28 +282,30 @@ export function MessageContent({ body, isOutbound }: MessageContentProps) {
             );
           }
 
-          const fileName = getMediaFilenameFromUrl(part);
+          const fileName = getMediaFilenameFromUrl(cleanUrl);
           return (
-            <a
-              key={idx}
-              href={part}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-medium transition my-1 max-w-full overflow-hidden ${
-                isOutbound
-                  ? "bg-white/10 hover:bg-white/20 text-white dark:text-[#121417] border-white/20 dark:border-black/15"
-                  : "bg-[#F8F9FA] dark:bg-[#121417] hover:bg-[#F2F4F7] dark:hover:bg-[#1E2229] text-[#101828] dark:text-white border-[#EAECF0] dark:border-[#2A2E37]"
-              }`}
-            >
-              <div className="w-8 h-8 rounded-md bg-amber-500/10 flex items-center justify-center shrink-0">
-                <FileText className="w-4 h-4 text-amber-500" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="truncate font-semibold text-[11px]">{fileName}</p>
-                <p className="text-[10px] opacity-70">Clic para abrir o descargar</p>
-              </div>
-              <ExternalLink className="w-3.5 h-3.5 opacity-60 shrink-0" />
-            </a>
+            <React.Fragment key={idx}>
+              <a
+                href={cleanUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs font-medium transition my-1 max-w-full overflow-hidden ${
+                  isOutbound
+                    ? "bg-white/10 hover:bg-white/20 text-white dark:text-[#121417] border-white/20 dark:border-black/15"
+                    : "bg-[#F8F9FA] dark:bg-[#121417] hover:bg-[#F2F4F7] dark:hover:bg-[#1E2229] text-[#101828] dark:text-white border-[#EAECF0] dark:border-[#2A2E37]"
+                }`}
+              >
+                <div className="w-8 h-8 rounded-md bg-amber-500/10 flex items-center justify-center shrink-0">
+                  <FileText className="w-4 h-4 text-amber-500" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="truncate font-semibold text-[11px]">{fileName}</p>
+                  <p className="text-[10px] opacity-70">Clic para abrir o descargar</p>
+                </div>
+                <ExternalLink className="w-3.5 h-3.5 opacity-60 shrink-0" />
+              </a>
+              {trailingPunct && <span className="sr-only">{trailingPunct}</span>}
+            </React.Fragment>
           );
         }
 

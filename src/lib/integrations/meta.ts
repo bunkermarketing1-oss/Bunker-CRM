@@ -380,6 +380,14 @@ export interface MetaConversationParticipant {
   name?: string;
 }
 
+export interface MetaGraphGenericTemplate {
+  title?: string;
+  subtitle?: string;
+  media_url?: string;
+  image_url?: string;
+  cta?: Array<{ title?: string; url?: string; type?: string }>;
+}
+
 export interface MetaConversationMessageItem {
   id: string;
   message?: string;
@@ -392,6 +400,7 @@ export interface MetaConversationMessageItem {
       image_data?: { url?: string };
       video_data?: { url?: string; preview_url?: string };
       file_url?: string;
+      generic_template?: MetaGraphGenericTemplate;
     }>;
   };
   shares?: {
@@ -427,9 +436,9 @@ export async function listPageConversations(
   platform?: "messenger" | "instagram"
 ) {
   const isInstagram = platform === "instagram";
-  // Incluimos video_data, shares, story y sticker para recuperar videos, reels, historias y tarjetas que antes caían en "[Mensaje multimedia]".
+  // Incluimos video_data, generic_template, shares, story y sticker para recuperar fotos, videos, reels, historias y tarjetas.
   const richFields = isInstagram
-    ? "id,updated_time,snippet,unread_count,participants{id,username,name},messages.limit(8){id,message,created_time,from,attachments{image_data,video_data,file_url,mime_type,name},shares{link,name,description},story}"
+    ? "id,updated_time,snippet,unread_count,participants{id,username,name},messages.limit(8){id,message,created_time,from,attachments{image_data,video_data,file_url,mime_type,name,generic_template},shares{link,name,description},story}"
     : "id,updated_time,snippet,unread_count,senders,messages.limit(25){id,message,created_time,from,attachments{image_data,video_data,file_url,mime_type,name},shares{link,name,description},sticker}";
   const basicFields = isInstagram
     ? "id,updated_time,snippet,unread_count,participants{id,username,name},messages.limit(8){id,message,created_time,from,attachments{image_data,file_url,mime_type}}"

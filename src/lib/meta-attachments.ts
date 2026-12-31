@@ -78,7 +78,7 @@ export function extractMetaGraphMessageContent(msg: MetaConversationMessageItem)
 
   pushUnique(textLines, msg.message);
 
-  // Adjuntos directos (imágenes, videos, audios y documentos)
+  // Adjuntos directos (imágenes, videos, audios, documentos y plantillas genéricas)
   const attachments = msg.attachments?.data || [];
   for (const att of attachments) {
     if (isUrl(att.video_data?.url)) {
@@ -87,6 +87,17 @@ export function extractMetaGraphMessageContent(msg: MetaConversationMessageItem)
       pushUnique(mediaUrls, att.image_data.url);
     } else if (isUrl(att.file_url)) {
       pushUnique(mediaUrls, att.file_url);
+    }
+
+    if (att.generic_template) {
+      const tpl = att.generic_template;
+      if (tpl.title) pushUnique(textLines, tpl.title);
+      if (tpl.subtitle && tpl.subtitle !== tpl.title) pushUnique(textLines, tpl.subtitle);
+      if (isUrl(tpl.media_url)) pushUnique(mediaUrls, tpl.media_url);
+      if (isUrl(tpl.image_url)) pushUnique(mediaUrls, tpl.image_url);
+      for (const cta of tpl.cta || []) {
+        if (isUrl(cta.url)) pushUnique(mediaUrls, cta.url);
+      }
     }
   }
 
@@ -117,6 +128,21 @@ export function extractMetaGraphMessageContent(msg: MetaConversationMessageItem)
   }
 
   return { textLines, mediaUrls, fallbackLabel: "[Mensaje multimedia]" };
+}
+
+const REPAIRABLE_PLACEHOLDERS = new Set([
+  "[Mensaje multimedia]",
+  "[TEMPLATE]",
+  "[Mensaje interactivo]",
+  "[IMAGE]",
+  "[VIDEO]",
+  "[AUDIO]",
+  "[IG_REEL]",
+  "[SHARE]",
+]);
+
+export function isMetaPlaceholderBody(body?: string | null): boolean {
+  return Boolean(body && REPAIRABLE_PLACEHOLDERS.has(body.trim()));
 }
 
 /** Une líneas de texto y URLs finales en el cuerpo que se guarda en `Message.body`. */

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { getLeadAvatarUrl } from "@/lib/avatar";
 import { initialsOf } from "@/lib/greeting";
 
@@ -32,6 +32,10 @@ export default function LeadAvatar({
   const sizeClass = SIZE_MAP[size] || SIZE_MAP.md;
   const initials = fallbackText || initialsOf(name, "LD");
 
+  useEffect(() => {
+    setHasError(false);
+  }, [resolvedUrl]);
+
   return (
     <span
       className={`relative inline-flex items-center justify-center rounded-full shrink-0 overflow-hidden font-bold select-none border border-amber-500/20 shadow-xs ${sizeClass} ${className}`}
@@ -42,6 +46,7 @@ export default function LeadAvatar({
           src={resolvedUrl}
           alt={name || "Prospecto"}
           loading="lazy"
+          referrerPolicy="no-referrer"
           onError={() => setHasError(true)}
           className="w-full h-full object-cover rounded-full"
         />

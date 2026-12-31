@@ -16,6 +16,7 @@ import {
   composeMetaMessageBody,
   extractMetaGraphMessageContent,
   extractMetaWebhookContent,
+  isMetaPlaceholderBody,
 } from "@/lib/meta-attachments";
 import { storeInboxMedia } from "@/services/inbox-media.service";
 
@@ -637,7 +638,9 @@ export async function syncConnectedPageConversations(connectedAccountId: string)
             (profile.first_name ? `${profile.first_name} ${profile.last_name || ""}`.trim() : null) ||
             (profile.username ? `@${profile.username}` : null);
           if (profileName) realName = profileName;
-          if (profile.profile_pic) profilePic = profile.profile_pic;
+          if (profile.profile_pic) {
+            profilePic = await persistMetaMediaUrl(profile.profile_pic, account.organizationId);
+          }
         }
       } catch {
         // Fallback
@@ -695,10 +698,29 @@ export async function syncConnectedPageConversations(connectedAccountId: string)
       if (!msg.message && !msg.id) continue;
       const existing = await prisma.message.findUnique({ where: { providerMsgId: msg.id } });
       if (existing) {
+        const updateMsgData: { clientId?: string; leadId?: string; body?: string } = {};
         if (!existing.clientId && account.clientId) {
+          updateMsgData.clientId = account.clientId;
+          updateMsgData.leadId = lead.id;
+        }
+        // Reparar mensajes existentes que antes quedaron como "[Mensaje multimedia]"/"[TEMPLATE]"
+        // o que aún apuntan a URLs temporales del CDN de Meta en vez de nuestro almacenamiento.
+        const needsRepair = isMetaPlaceholderBody(existing.body) || isMetaCdnMediaUrl(existing.body);
+        if (needsRepair) {
+          const extracted = extractMetaGraphMessageContent(msg);
+          const resolvedUrls = await persistMetaMediaUrls(extracted.mediaUrls, account.organizationId);
+          const repairedBody = composeMetaMessageBody(extracted, resolvedUrls);
+          const upgradedFromPlaceholder = isMetaPlaceholderBody(existing.body) && !isMetaPlaceholderBody(repairedBody);
+          const upgradedToPermanentStorage =
+            isMetaCdnMediaUrl(existing.body) && !isMetaCdnMediaUrl(repairedBody) && resolvedUrls.length > 0;
+          if (upgradedFromPlaceholder || upgradedToPermanentStorage) {
+            updateMsgData.body = repairedBody;
+          }
+        }
+        if (Object.keys(updateMsgData).length > 0) {
           await prisma.message.update({
             where: { id: existing.id },
-            data: { clientId: account.clientId, leadId: lead.id },
+            data: updateMsgData,
           });
         }
       } else {

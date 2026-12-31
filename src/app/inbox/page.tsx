@@ -147,12 +147,18 @@ function ContactAvatar({
 
   const resolvedAvatar = getLeadAvatarUrl(name, avatarUrl);
 
+  // Reiniciar estado de error si cambia el contacto (p. ej. al pasar de un chat a otro en la cabecera).
+  useEffect(() => {
+    setImageError(false);
+  }, [resolvedAvatar]);
+
   return (
     <div className={`relative shrink-0 ${dimCls}`}>
       {resolvedAvatar && !imageError ? (
         <img
           src={resolvedAvatar}
           alt={name}
+          referrerPolicy="no-referrer"
           onError={() => setImageError(true)}
           className={`${dimCls} rounded-full object-cover border border-[#EAECF0] shadow-2xs`}
         />
