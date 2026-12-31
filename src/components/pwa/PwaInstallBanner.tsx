@@ -59,7 +59,7 @@ export function PwaInstallBanner({
       aria-label="Instalar Bunker App"
       className={`${
         hideOnMobile ? "hidden lg:flex" : "flex"
-      } fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-5 lg:bottom-5 z-30 max-w-md lg:max-w-sm mx-auto lg:mx-0 items-center gap-3 p-3 pr-2.5 rounded-2xl bg-[#073B2E] text-white border border-emerald-400/25 shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-200`}
+      } fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-24 lg:bottom-6 z-30 max-w-md lg:max-w-sm mx-auto lg:mx-0 items-center gap-3 p-3 pr-2.5 rounded-2xl bg-[#073B2E] text-white border border-emerald-400/25 shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-200`}
     >
       <img
         src={PWA_ICON_SRC}

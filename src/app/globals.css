@@ -430,3 +430,63 @@ a {
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
+
+/* ===== Bunker Assistant · Orbe luminoso estilo Siri (esmeralda, turquesa y oro) ===== */
+@keyframes bunker-orb-spin {
+  from { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.06); }
+  to { transform: rotate(360deg) scale(1); }
+}
+@keyframes bunker-orb-spin-reverse {
+  from { transform: rotate(360deg) scale(1.04); }
+  50% { transform: rotate(180deg) scale(0.96); }
+  to { transform: rotate(0deg) scale(1.04); }
+}
+@keyframes bunker-orb-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.75; }
+  50% { transform: scale(1.14); opacity: 1; }
+}
+@keyframes bunker-orb-ripple {
+  0% { transform: scale(0.92); opacity: 0.75; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+@keyframes bunker-eq-bar {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+.bunker-orb-layer-a {
+  animation: bunker-orb-spin 7s linear infinite;
+}
+.bunker-orb-layer-b {
+  animation: bunker-orb-spin-reverse 5.5s linear infinite;
+}
+.bunker-orb-glow {
+  animation: bunker-orb-breathe 3.6s ease-in-out infinite;
+}
+.bunker-orb-fast .bunker-orb-layer-a {
+  animation-duration: 2.2s;
+}
+.bunker-orb-fast .bunker-orb-layer-b {
+  animation-duration: 1.7s;
+}
+.bunker-orb-ripple-1 {
+  animation: bunker-orb-ripple 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.bunker-orb-ripple-2 {
+  animation: bunker-orb-ripple 1.6s cubic-bezier(0.22, 1, 0.36, 1) 0.55s infinite;
+}
+.bunker-eq-bar {
+  transform-origin: center;
+  animation: bunker-eq-bar 0.75s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bunker-orb-layer-a,
+  .bunker-orb-layer-b,
+  .bunker-orb-glow,
+  .bunker-orb-ripple-1,
+  .bunker-orb-ripple-2,
+  .bunker-eq-bar {
+    animation: none;
+  }
+}

@@ -198,7 +198,8 @@ export async function createChatCompletion(input: ChatCompletionInput): Promise<
  */
 export async function transcribeAudio(
   audioBuffer: Buffer,
-  filename = "call.mp3"
+  filename = "call.mp3",
+  mimeType = "audio/mpeg"
 ): Promise<{ text: string | null; error: string | null }> {
   const { apiKey, provider, model } = getAiConfig();
   if (!apiKey) {
@@ -217,11 +218,11 @@ export async function transcribeAudio(
               role: "user",
               parts: [
                 {
-                  text: "Transcribe literalmente en español el siguiente audio de llamada telefónica sin agregar comentarios ni encabezados.",
+                  text: "Transcribe literalmente en español el siguiente audio sin agregar comentarios ni encabezados.",
                 },
                 {
                   inlineData: {
-                    mimeType: "audio/mpeg",
+                    mimeType,
                     data: audioBuffer.toString("base64"),
                   },
                 },
@@ -246,7 +247,7 @@ export async function transcribeAudio(
 
   try {
     const formData = new FormData();
-    const blob = new Blob([new Uint8Array(audioBuffer)], { type: "audio/mpeg" });
+    const blob = new Blob([new Uint8Array(audioBuffer)], { type: mimeType });
     formData.append("file", blob, filename);
     formData.append("model", "whisper-1");
     formData.append("language", "es");

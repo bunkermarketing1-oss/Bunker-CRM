@@ -8,6 +8,7 @@ import MobileMoreSheet from "./MobileMoreSheet";
 import CommandPalette from "./CommandPalette";
 import { OWNER_ONLY_ROUTES, navigationFor } from "./navigation";
 import AiAssistantModal from "@/components/modals/AiAssistantModal";
+import { BunkerAssistantFab } from "@/components/assistant/BunkerAssistantFab";
 import { PwaInstallBanner } from "@/components/pwa/PwaInstallBanner";
 import { PwaInstallGuideModal } from "@/components/pwa/PwaInstallGuideModal";
 import { useAuth } from "@/context/AuthContext";
@@ -95,13 +96,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           {isSellerOnOwnerRoute ? null : children}
         </main>
         <PwaInstallBanner
-          visible={pwa.shouldShowBanner && !isMoreOpen && !isInstallGuideOpen}
+          visible={pwa.shouldShowBanner && !isMoreOpen && !isInstallGuideOpen && !isAiModalOpen}
           platform={pwa.platform}
           canPromptNative={pwa.canPromptNative}
           hideOnMobile={isInboxRoute}
           onDismiss={pwa.dismiss}
           onOpenGuide={openInstallGuide}
           onPromptNativeInstall={pwa.promptNativeInstall}
+        />
+        <BunkerAssistantFab
+          visible={!isAiModalOpen && !isMoreOpen && !isInstallGuideOpen && !isSearchOpen}
+          hideOnMobile={isInboxRoute}
+          liftAboveBanner={pwa.shouldShowBanner && !isInboxRoute}
+          onClick={openAiModal}
         />
         <MobileMoreSheet
           isOpen={isMoreOpen}
