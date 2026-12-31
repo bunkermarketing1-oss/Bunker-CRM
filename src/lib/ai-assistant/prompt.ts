@@ -18,9 +18,13 @@ export interface AiPromptInput {
   knowledgeBase: string;
   instructions: string;
   leadFirstName: string;
-  /** Del más antiguo al más reciente; el último es el SMS que hay que contestar. */
+  /** Del más antiguo al más reciente; el último es el mensaje que hay que contestar. */
   conversation: ConversationTurn[];
   maxLength: number;
+  /** Canal de respuesta ("SMS", "WhatsApp", "Instagram", "Facebook Messenger"). */
+  channelLabel?: string;
+  /** Motivo por el que responde la IA: fuera de horario o sin asesores en línea. */
+  triggerMode?: "out_of_hours" | "offline";
 }
 
 export interface ChatMessage {
@@ -38,9 +42,17 @@ export function redactContactData(text: string) {
   return text.replace(EMAIL_PATTERN, "[correo]").replace(PHONE_PATTERN, "[teléfono]");
 }
 
-export function buildSystemPrompt(input: Pick<AiPromptInput, "clientName" | "knowledgeBase" | "instructions" | "leadFirstName" | "maxLength">) {
+export function buildSystemPrompt(
+  input: Pick<AiPromptInput, "clientName" | "knowledgeBase" | "instructions" | "leadFirstName" | "maxLength" | "channelLabel" | "triggerMode">
+) {
+  const channel = input.channelLabel || "SMS";
+  const situation =
+    input.triggerMode === "offline"
+      ? `Eres el asistente por ${channel} de "${input.clientName}". En este momento ningún asesor está en línea.`
+      : `Eres el asistente por ${channel} de "${input.clientName}". Ahora mismo el negocio está fuera de horario de atención.`;
+
   const rules = [
-    `Eres el asistente por SMS de "${input.clientName}". Ahora mismo el negocio está fuera de horario de atención.`,
+    situation,
     "Reglas obligatorias:",
     "1. Responde siempre en español, en un solo mensaje de texto plano, sin markdown, sin emojis excesivos ni enlaces inventados.",
     `2. Máximo ${input.maxLength} caracteres.`,

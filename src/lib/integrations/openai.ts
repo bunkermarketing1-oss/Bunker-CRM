@@ -1,15 +1,63 @@
 /**
- * Cliente mínimo de OpenAI Chat Completions (REST con fetch, sin SDK).
- * Docs: https://platform.openai.com/docs/api-reference/chat/create
+ * Cliente mínimo de IA por REST (fetch, sin SDK) compatible con OpenAI y Google Gemini.
+ * - OpenAI: `AI_API_KEY` o `OPENAI_API_KEY`
+ * - Gemini: `GEMINI_API_KEY` (o `AI_API_KEY` que empiece por `AIza` / `AI_PROVIDER=gemini`)
  */
 
-import { DEFAULT_AI_MODEL, OPENAI_CHAT_COMPLETIONS_URL } from "@/lib/constants/ai-assistant";
+import {
+  AI_PROVIDER,
+  DEFAULT_AI_MODEL,
+  DEFAULT_GEMINI_MODEL,
+  GEMINI_API_BASE_URL,
+  OPENAI_CHAT_COMPLETIONS_URL,
+  type AiProvider,
+} from "@/lib/constants/ai-assistant";
 import type { ChatMessage } from "@/lib/ai-assistant/prompt";
 
-export function getAiConfig() {
-  const apiKey = process.env.AI_API_KEY?.trim();
-  const model = process.env.AI_MODEL?.trim() || DEFAULT_AI_MODEL;
-  return { apiKey: apiKey || null, model };
+export interface AiConfig {
+  apiKey: string | null;
+  model: string;
+  provider: AiProvider;
+}
+
+export function getAiConfig(): AiConfig {
+  const explicitProvider = process.env.AI_PROVIDER?.trim().toLowerCase();
+  const aiKey = process.env.AI_API_KEY?.trim();
+  const openAiKey = process.env.OPENAI_API_KEY?.trim();
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const explicitModel = process.env.AI_MODEL?.trim();
+  const geminiModel = process.env.GEMINI_MODEL?.trim();
+
+  if (aiKey) {
+    const isGemini = explicitProvider === AI_PROVIDER.GEMINI || aiKey.startsWith("AIza");
+    return {
+      apiKey: aiKey,
+      provider: isGemini ? AI_PROVIDER.GEMINI : AI_PROVIDER.OPENAI,
+      model: explicitModel || (isGemini ? geminiModel || DEFAULT_GEMINI_MODEL : DEFAULT_AI_MODEL),
+    };
+  }
+
+  if (openAiKey && explicitProvider !== AI_PROVIDER.GEMINI) {
+    return {
+      apiKey: openAiKey,
+      provider: AI_PROVIDER.OPENAI,
+      model: explicitModel || DEFAULT_AI_MODEL,
+    };
+  }
+
+  if (geminiKey) {
+    return {
+      apiKey: geminiKey,
+      provider: AI_PROVIDER.GEMINI,
+      model: explicitModel || geminiModel || DEFAULT_GEMINI_MODEL,
+    };
+  }
+
+  return {
+    apiKey: null,
+    provider: explicitProvider === AI_PROVIDER.GEMINI ? AI_PROVIDER.GEMINI : AI_PROVIDER.OPENAI,
+    model: explicitModel || (explicitProvider === AI_PROVIDER.GEMINI ? geminiModel || DEFAULT_GEMINI_MODEL : DEFAULT_AI_MODEL),
+  };
 }
 
 export interface ChatCompletionInput {
@@ -18,6 +66,7 @@ export interface ChatCompletionInput {
   messages: ChatMessage[];
   maxOutputTokens: number;
   timeoutMs: number;
+  provider?: AiProvider;
 }
 
 /** Solo uno de los dos viene definido. */
@@ -28,13 +77,83 @@ export interface ChatCompletionResult {
 
 const failure = (error: string): ChatCompletionResult => ({ text: null, error });
 
-interface ChatCompletionResponse {
+interface OpenAiChatResponse {
   choices?: Array<{ message?: { content?: string | null; refusal?: string | null } }>;
   error?: { message?: string };
 }
 
-/** Pide una respuesta al modelo. Nunca lanza: un error o timeout vuelve en `error`. */
+interface GeminiGenerateResponse {
+  candidates?: Array<{
+    content?: { parts?: Array<{ text?: string }> };
+    finishReason?: string;
+  }>;
+  error?: { message?: string };
+}
+
+function detectProvider(input: ChatCompletionInput): AiProvider {
+  if (input.provider) return input.provider;
+  if (input.apiKey.startsWith("AIza") || input.model.toLowerCase().startsWith("gemini")) {
+    return AI_PROVIDER.GEMINI;
+  }
+  return AI_PROVIDER.OPENAI;
+}
+
+async function createGeminiCompletion(input: ChatCompletionInput): Promise<ChatCompletionResult> {
+  const systemParts: string[] = [];
+  const contents: Array<{ role: "user" | "model"; parts: Array<{ text: string }> }> = [];
+
+  for (const msg of input.messages) {
+    const content = msg.content.trim();
+    if (!content) continue;
+    if (msg.role === "system") {
+      systemParts.push(content);
+      continue;
+    }
+    const role: "user" | "model" = msg.role === "assistant" ? "model" : "user";
+    const last = contents[contents.length - 1];
+    // Gemini exige turnos válidos y agrupa mejor mensajes consecutivos del mismo rol.
+    if (last && last.role === role) {
+      last.parts.push({ text: content });
+    } else {
+      contents.push({ role, parts: [{ text: content }] });
+    }
+  }
+
+  if (contents.length === 0) {
+    return failure("No hay mensajes del usuario para responder.");
+  }
+
+  const endpoint = `${GEMINI_API_BASE_URL}/${encodeURIComponent(input.model)}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(systemParts.length > 0 ? { systemInstruction: { parts: [{ text: systemParts.join("\n\n") }] } } : {}),
+        contents,
+        generationConfig: { maxOutputTokens: input.maxOutputTokens },
+      }),
+      signal: AbortSignal.timeout(input.timeoutMs),
+    });
+    const data: GeminiGenerateResponse = await res.json().catch(() => ({}));
+    if (!res.ok) return failure(`Gemini respondió ${res.status}: ${data.error?.message ?? "sin detalle"}`);
+
+    const parts = data.candidates?.[0]?.content?.parts ?? [];
+    const text = parts.map((p) => p.text ?? "").join("").trim();
+    return text ? { text, error: null } : failure("Gemini devolvió una respuesta vacía.");
+  } catch (error) {
+    const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    if (timedOut) return failure(`Gemini no respondió en ${input.timeoutMs} ms.`);
+    return failure(error instanceof Error ? error.message : "Fallo de conexión con Gemini");
+  }
+}
+
+/** Pide una respuesta al modelo configurado (OpenAI o Gemini). Nunca lanza: un error o timeout vuelve en `error`. */
 export async function createChatCompletion(input: ChatCompletionInput): Promise<ChatCompletionResult> {
+  if (detectProvider(input) === AI_PROVIDER.GEMINI) {
+    return createGeminiCompletion(input);
+  }
+
   try {
     const res = await fetch(OPENAI_CHAT_COMPLETIONS_URL, {
       method: "POST",
@@ -44,7 +163,7 @@ export async function createChatCompletion(input: ChatCompletionInput): Promise<
       body: JSON.stringify({ model: input.model, messages: input.messages, max_completion_tokens: input.maxOutputTokens }),
       signal: AbortSignal.timeout(input.timeoutMs),
     });
-    const data: ChatCompletionResponse = await res.json().catch(() => ({}));
+    const data: OpenAiChatResponse = await res.json().catch(() => ({}));
     if (!res.ok) return failure(`OpenAI respondió ${res.status}: ${data.error?.message ?? "sin detalle"}`);
 
     const message = data.choices?.[0]?.message;
@@ -59,15 +178,55 @@ export async function createChatCompletion(input: ChatCompletionInput): Promise<
 }
 
 /**
- * Transcribe un archivo de audio (MP3, WAV, etc.) a texto en español utilizando Whisper de OpenAI.
+ * Transcribe un archivo de audio (MP3, WAV, etc.) a texto en español utilizando Whisper (OpenAI)
+ * o comprensión de audio nativa de Gemini si se usa `GEMINI_API_KEY`.
  */
 export async function transcribeAudio(
   audioBuffer: Buffer,
   filename = "call.mp3"
 ): Promise<{ text: string | null; error: string | null }> {
-  const { apiKey } = getAiConfig();
+  const { apiKey, provider, model } = getAiConfig();
   if (!apiKey) {
-    return { text: null, error: "AI_API_KEY no está configurada en las variables de entorno." };
+    return { text: null, error: "Falta configurar AI_API_KEY (OpenAI) o GEMINI_API_KEY en el servidor." };
+  }
+
+  if (provider === AI_PROVIDER.GEMINI) {
+    try {
+      const endpoint = `${GEMINI_API_BASE_URL}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: "Transcribe literalmente en español el siguiente audio de llamada telefónica sin agregar comentarios ni encabezados.",
+                },
+                {
+                  inlineData: {
+                    mimeType: "audio/mpeg",
+                    data: audioBuffer.toString("base64"),
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+        signal: AbortSignal.timeout(60000),
+      });
+      const data: GeminiGenerateResponse = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { text: null, error: `Gemini respondió ${res.status}: ${data.error?.message ?? "Error en transcripción"}` };
+      }
+      const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+      return { text, error: null };
+    } catch (error) {
+      const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+      if (timedOut) return { text: null, error: "Gemini excedió el tiempo límite de 60 segundos al transcribir." };
+      return { text: null, error: error instanceof Error ? error.message : "Error inesperado al transcribir con Gemini" };
+    }
   }
 
   try {

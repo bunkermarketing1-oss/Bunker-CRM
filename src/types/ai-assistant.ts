@@ -28,7 +28,8 @@ export interface ClientAiAssistantSettings {
 export interface ClientAiAssistantResponse {
   success: true;
   settings: ClientAiAssistantSettings;
-  /** AI_API_KEY definida en el servidor: sin ella solo se envía el mensaje de traspaso. */
+  /** AI_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY definida en el servidor: sin ella solo se envía el mensaje de traspaso. */
   aiConfigured: boolean;
   model: string;
+  provider?: "openai" | "gemini";
 }
