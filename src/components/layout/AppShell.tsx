@@ -16,7 +16,7 @@ import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { usePathname, useRouter } from "next/navigation";
 import { ROUTES } from "@/lib/constants/routes";
 
-/** Estructura de las páginas autenticadas: menú lateral, barra superior, búsqueda ⌘K y Copiloto IA. */
+/** Estructura de las páginas autenticadas: menú lateral, barra superior, búsqueda ⌘K y Bunker Assistant. */
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { language } = useLanguage();

@@ -75,12 +75,12 @@ export default function CommandPalette({ isOpen, onClose, sections, language, on
       }));
 
     const actions: PaletteItem[] = [];
-    if (onOpenAiModal && (!query || normalize("copiloto asistente ia ai").includes(query))) {
+    if (onOpenAiModal && (!query || normalize("asistente bunker assistant ia ai").includes(query))) {
       actions.push({
         key: "action:ai",
         group: language === "es" ? "Acciones" : "Actions",
         icon: Sparkles,
-        title: language === "es" ? "Abrir Copiloto IA" : "Open AI Copilot",
+        title: language === "es" ? "Asistente · Bunker Assistant" : "Bunker Assistant",
         subtitle: language === "es" ? "Calificar leads, copys y SMS" : "Score leads, copy & SMS",
         run: () => {
           onClose();

@@ -304,7 +304,7 @@ export default function MobileMoreSheet({
           </button>
         )}
 
-        {/* Acceso rápido al Copiloto IA (solo administradores) */}
+        {/* Acceso rápido a Bunker Assistant (solo administradores) */}
         {!isClient && onOpenAiModal && (
           <button
             type="button"
@@ -315,7 +315,7 @@ export default function MobileMoreSheet({
             className="w-full py-2.5 px-4 rounded-2xl bg-[#121417] dark:bg-white text-white dark:text-[#121417] text-xs font-bold flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-transform cursor-pointer"
           >
             <Sparkles className="w-4 h-4 text-amber-400 dark:text-amber-600" />
-            <span>{language === "es" ? "Abrir Copiloto IA" : "Open AI Copilot"}</span>
+            <span>{language === "es" ? "Asistente · Bunker Assistant" : "Bunker Assistant"}</span>
           </button>
         )}
       </div>

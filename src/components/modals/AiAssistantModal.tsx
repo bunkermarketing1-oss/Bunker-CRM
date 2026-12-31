@@ -89,9 +89,9 @@ export default function AiAssistantModal({ isOpen, onClose }: AiModalProps) {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-[#1F1E1D] flex items-center gap-2">
-                Asistente Bunker AI
+                Bunker Assistant
                 <span className="text-[10px] bg-[#FBF1ED] text-[#C15F3C] font-semibold px-2 py-0.5 rounded-full border border-[#F3D6CB]">
-                  Claude Engine
+                  Asistente
                 </span>
               </h2>
               <p className="text-[11px] text-[#716F6A]">
