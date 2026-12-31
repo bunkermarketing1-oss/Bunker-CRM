@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import MobileBottomNav from "./MobileBottomNav";
+import MobileMoreSheet from "./MobileMoreSheet";
 import CommandPalette from "./CommandPalette";
 import { OWNER_ONLY_ROUTES, navigationFor } from "./navigation";
 import AiAssistantModal from "@/components/modals/AiAssistantModal";
@@ -17,6 +18,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { language } = useLanguage();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
   const isClient = Boolean(user?.isClientUser);
@@ -35,6 +37,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [isSellerOnOwnerRoute, router]);
 
   const closeMenu = useCallback(() => setIsMenuOpen(false), []);
+  const closeMore = useCallback(() => setIsMoreOpen(false), []);
+  const toggleMore = useCallback(() => setIsMoreOpen((open) => !open), []);
   const closeSearch = useCallback(() => setIsSearchOpen(false), []);
   const openAiModal = useCallback(() => setIsAiModalOpen(true), []);
 
@@ -54,7 +58,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <Sidebar isOpen={isMenuOpen} onClose={closeMenu} onOpenAiModal={openAiModal} />
 
       <div className="flex-1 min-w-0 lg:ml-64 flex flex-col min-h-screen">
-        <Topbar onOpenMenu={() => setIsMenuOpen(true)} onOpenSearch={() => setIsSearchOpen(true)} />
+        <Topbar onOpenMenu={toggleMore} onOpenSearch={() => setIsSearchOpen(true)} />
         <main
           className={`flex-1 mt-16 max-w-[1500px] w-full mx-auto ${
             isInboxRoute
@@ -64,7 +68,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         >
           {isSellerOnOwnerRoute ? null : children}
         </main>
-        <MobileBottomNav onOpenMenu={() => setIsMenuOpen(true)} />
+        <MobileMoreSheet isOpen={isMoreOpen} onClose={closeMore} onOpenAiModal={isClient ? undefined : openAiModal} />
+        <MobileBottomNav isMoreOpen={isMoreOpen} onToggleMore={toggleMore} />
       </div>
 
       <CommandPalette

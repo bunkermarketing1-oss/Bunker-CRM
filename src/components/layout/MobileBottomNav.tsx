@@ -17,7 +17,8 @@ import { ROUTES } from "@/lib/constants/routes";
 import { isNavItemActive } from "./navigation";
 
 interface MobileBottomNavProps {
-  onOpenMenu: () => void;
+  isMoreOpen: boolean;
+  onToggleMore: () => void;
 }
 
 interface MobileTabItem {
@@ -35,7 +36,7 @@ const MOBILE_BOTTOM_TABS: MobileTabItem[] = [
 ];
 
 /** Barra inferior fija en móvil para navegar entre las vistas clave sin abrir el menú lateral. */
-export default function MobileBottomNav({ onOpenMenu }: MobileBottomNavProps) {
+export default function MobileBottomNav({ isMoreOpen, onToggleMore }: MobileBottomNavProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user } = useAuth();
@@ -76,10 +77,15 @@ export default function MobileBottomNav({ onOpenMenu }: MobileBottomNavProps) {
 
         <button
           type="button"
-          onClick={onOpenMenu}
-          className="flex flex-col items-center justify-center gap-1 text-[11px] text-[#667085] dark:text-[#94A3B8] font-medium hover:text-[#121417] dark:hover:text-white transition-colors cursor-pointer"
+          onClick={onToggleMore}
+          aria-expanded={isMoreOpen}
+          className={`flex flex-col items-center justify-center gap-1 text-[11px] transition-colors cursor-pointer ${
+            isMoreOpen
+              ? "text-amber-600 dark:text-amber-400 font-bold"
+              : "text-[#667085] dark:text-[#94A3B8] font-medium hover:text-[#121417] dark:hover:text-white"
+          }`}
         >
-          <MoreHorizontal className="w-5 h-5 stroke-[1.75]" />
+          <MoreHorizontal className={`w-5 h-5 ${isMoreOpen ? "stroke-[2.25]" : "stroke-[1.75]"}`} />
           <span>{language === "es" ? "Más" : "More"}</span>
         </button>
       </div>
