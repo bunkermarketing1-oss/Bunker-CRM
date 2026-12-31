@@ -1,10 +1,22 @@
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 
-const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat("es-CO", {
-  day: "numeric",
-  month: "short",
-});
+// Meses fijos en lugar de dividir Intl.DateTimeFormat: en iOS Safari "es-CO" ya incluye "de"
+// ("29 de dic") y al dividir por espacios producía "29 de de.".
+const SHORT_MONTHS_ES = [
+  "ene.",
+  "feb.",
+  "mar.",
+  "abr.",
+  "may.",
+  "jun.",
+  "jul.",
+  "ago.",
+  "sep.",
+  "oct.",
+  "nov.",
+  "dic.",
+] as const;
 
 /**
  * Formato compacto de fecha/hora para la lista de chats (estilo WhatsApp / app móvil):
@@ -41,10 +53,5 @@ export function formatChatListTime(isoString: string, nowMs = Date.now()): strin
 
   if (isYesterday) return "Ayer";
 
-  const formatted = SHORT_DATE_FORMATTER.format(date).replace(/\.$/, "");
-  const parts = formatted.split(" ");
-  if (parts.length >= 2) {
-    return `${parts[0]} de ${parts[1]}.`;
-  }
-  return formatted;
+  return `${date.getDate()} de ${SHORT_MONTHS_ES[date.getMonth()]}`;
 }

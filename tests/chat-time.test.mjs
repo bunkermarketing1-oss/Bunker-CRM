@@ -13,10 +13,10 @@ test("muestra minutos y horas dentro del mismo día", () => {
   assert.equal(formatChatListTime("2026-12-31T13:10:00Z", NOW), "hace 2 h");
 });
 
-test("muestra Ayer para mensajes del día anterior y fecha corta para más antiguos", () => {
+test("muestra Ayer para mensajes del día anterior y fecha corta exacta para más antiguos", () => {
   assert.equal(formatChatListTime("2026-12-30T15:00:00Z", NOW), "Ayer");
-  const older = formatChatListTime("2026-12-15T15:00:00Z", NOW);
-  assert.match(older, /^15 de /i);
+  assert.equal(formatChatListTime("2026-12-15T15:00:00Z", NOW), "15 de dic.");
+  assert.equal(formatChatListTime("2026-11-08T15:00:00Z", NOW), "8 de nov.");
 });
 
 test("devuelve cadena vacía ante fechas inválidas", () => {
