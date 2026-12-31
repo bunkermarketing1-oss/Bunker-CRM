@@ -1,12 +1,15 @@
 import React from "react";
-import { INTEGRATION_STATUS } from "@/lib/constants/integrations";
+import { ACCOUNT_STATUS, INTEGRATION_STATUS } from "@/lib/constants/integrations";
 import { formatRelativeTime } from "@/lib/format";
 import type { DashboardIntegration } from "@/types/dashboard";
 
 const STATUS_META: Record<string, { label: string; dot: string }> = {
   [INTEGRATION_STATUS.CONNECTED]: { label: "Conectada", dot: "bg-emerald-500" },
+  [ACCOUNT_STATUS.ACTIVE]: { label: "Conectada", dot: "bg-emerald-500" },
   [INTEGRATION_STATUS.ERROR]: { label: "Con error", dot: "bg-red-500" },
+  [ACCOUNT_STATUS.EXPIRED]: { label: "Token vencido", dot: "bg-amber-500" },
   [INTEGRATION_STATUS.PENDING_CREDENTIALS]: { label: "Faltan credenciales", dot: "bg-amber-500" },
+  [ACCOUNT_STATUS.DISABLED]: { label: "Desactivada", dot: "bg-stone-400" },
   [INTEGRATION_STATUS.DISCONNECTED]: { label: "Desconectada", dot: "bg-stone-400" },
 };
 
