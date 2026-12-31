@@ -35,10 +35,10 @@ function DashboardPageContent() {
   return (
     <div className="space-y-6">
       {/* 1. Fecha y acción rápida (los accesos a otras pantallas están en el menú lateral) */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3">
+      <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
         {/* Cápsula de Fecha y Botón de Acción Rápida */}
-        <div className="flex items-center gap-2">
-          <div className="bg-white dark:bg-[#121417] px-3.5 py-2 rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion flex items-center gap-2 text-xs font-semibold text-[#121417] dark:text-white">
+        <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto flex-wrap">
+          <div className="bg-white dark:bg-[#121417] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion flex items-center gap-2 text-xs font-semibold text-[#121417] dark:text-white">
             <Calendar className="w-3.5 h-3.5 text-[#8C929D]" />
             <span>{formattedToday}</span>
           </div>
@@ -46,7 +46,7 @@ function DashboardPageContent() {
           {!isClient && !clientId && (
             <Link
               href={ROUTES.CLIENTS}
-              className="px-4 py-2 rounded-full bg-[#121417] hover:bg-[#1E2229] dark:bg-white dark:hover:bg-[#F3F4F7] text-white dark:text-[#121417] text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all hover:scale-105"
+              className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-[#121417] hover:bg-[#1E2229] dark:bg-white dark:hover:bg-[#F3F4F7] text-white dark:text-[#121417] text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all hover:scale-105"
             >
               <Plus className="w-3.5 h-3.5 text-amber-400" />
               <span>Nueva Empresa</span>
@@ -56,7 +56,7 @@ function DashboardPageContent() {
       </div>
 
       {/* 2. Banner de Título Heroico Estilo Orvion */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-2">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 pb-1 sm:pb-2">
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-1.5 text-xs text-[#8C929D] font-medium">
             <span>Bunker CRM</span>
@@ -66,7 +66,7 @@ function DashboardPageContent() {
             </span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#121417] dark:text-white tracking-tight leading-tight">
+          <h1 className="text-2xl sm:text-4xl font-extrabold text-[#121417] dark:text-white tracking-tight leading-tight">
             {activeClient
               ? `Panel de ${activeClient.name}`
               : isClient
@@ -165,12 +165,12 @@ export default function DashboardPage() {
 function DashboardSkeleton() {
   return (
     <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Cargando panel">
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-40 rounded-[28px] bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion" />
+          <div key={i} className="h-32 sm:h-40 rounded-[22px] sm:rounded-[28px] bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion" />
         ))}
       </div>
-      <div className="h-14 rounded-full bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion" />
+      <div className="h-14 rounded-3xl lg:rounded-full bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion" />
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {[0, 1, 2].map((i) => (
           <div key={i} className="h-80 rounded-[28px] bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion" />

@@ -154,9 +154,9 @@ export function AppointmentsCalendarView({ blocks }: AppointmentsCalendarViewPro
       </div>
 
       {/* Barra de Filtros y Acciones */}
-      <div className="bg-white dark:bg-[#121417] rounded-[24px] border border-[#E2E5EB] dark:border-[#1F242D] p-4 shadow-orvion flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[#121417] rounded-[24px] border border-[#E2E5EB] dark:border-[#1F242D] p-3.5 sm:p-4 shadow-orvion flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="flex flex-1 items-center gap-2 flex-wrap">
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
             <input
               type="text"
               value={search}
@@ -171,7 +171,7 @@ export function AppointmentsCalendarView({ blocks }: AppointmentsCalendarViewPro
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-[#E2E5EB] dark:border-[#242A35] bg-[#F8F9FA] dark:bg-[#181B22] text-[#121417] dark:text-white text-xs font-medium focus:outline-hidden"
+            className="flex-1 sm:flex-initial px-3 py-2 rounded-xl border border-[#E2E5EB] dark:border-[#242A35] bg-[#F8F9FA] dark:bg-[#181B22] text-[#121417] dark:text-white text-xs font-medium focus:outline-hidden"
           >
             <option value="all">Todos los Estados</option>
             {Object.entries(APPOINTMENT_STATUS_LABELS).map(([k, v]) => (
@@ -186,7 +186,7 @@ export function AppointmentsCalendarView({ blocks }: AppointmentsCalendarViewPro
             <select
               value={clientFilter}
               onChange={(e) => setClientFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-[#E2E5EB] dark:border-[#242A35] bg-[#F8F9FA] dark:bg-[#181B22] text-[#121417] dark:text-white text-xs font-medium focus:outline-hidden"
+              className="flex-1 sm:flex-initial px-3 py-2 rounded-xl border border-[#E2E5EB] dark:border-[#242A35] bg-[#F8F9FA] dark:bg-[#181B22] text-[#121417] dark:text-white text-xs font-medium focus:outline-hidden"
             >
               <option value="all">Todas las Empresas</option>
               {clients.map((c) => (
@@ -224,7 +224,7 @@ export function AppointmentsCalendarView({ blocks }: AppointmentsCalendarViewPro
         </div>
 
         {/* Botones de Acción */}
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
           {(activeClientId || clients.length > 0) && (
             <button
               type="button"
@@ -232,7 +232,7 @@ export function AppointmentsCalendarView({ blocks }: AppointmentsCalendarViewPro
                 const targetId = activeClientId || clients.find((c) => c.id === clientFilter)?.id || clients[0]?.id;
                 if (targetId) handleCopyBookingLink(targetId);
               }}
-              className="px-3.5 py-2 rounded-full border border-[#E2E5EB] dark:border-[#242A35] text-xs font-bold text-[#121417] dark:text-white hover:bg-[#F8F9FA] dark:hover:bg-[#181B22] transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              className="px-3 py-2 rounded-full border border-[#E2E5EB] dark:border-[#242A35] text-xs font-bold text-[#121417] dark:text-white hover:bg-[#F8F9FA] dark:hover:bg-[#181B22] transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
             >
               {linkCopied ? (
                 <>
@@ -242,7 +242,7 @@ export function AppointmentsCalendarView({ blocks }: AppointmentsCalendarViewPro
               ) : (
                 <>
                   <LinkIcon className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Copiar mi enlace</span>
+                  <span>Copiar enlace</span>
                 </>
               )}
             </button>
@@ -254,7 +254,7 @@ export function AppointmentsCalendarView({ blocks }: AppointmentsCalendarViewPro
               setDraftSlot(null);
               setIsCreateOpen(true);
             }}
-            className="px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-black text-xs font-bold shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-black text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             <span>Nueva Cita</span>

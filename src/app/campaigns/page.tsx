@@ -565,11 +565,11 @@ function CampaignsPageContent() {
               )}
             </div>
 
-            <div className="flex flex-wrap gap-1.5 text-xs">
+            <div className="flex overflow-x-auto scrollbar-none sm:flex-wrap gap-1.5 text-xs pb-1 sm:pb-0">
               <button
                 type="button"
                 onClick={() => setSelectedAccountId("all")}
-                className={`px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 font-medium ${
+                className={`px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 font-medium whitespace-nowrap shrink-0 ${
                   selectedAccountId === "all"
                     ? "bg-[#0F172A] text-white border-slate-800 shadow-xs"
                     : "bg-white text-[#475467] border-[#EAECF0] hover:bg-[#F8F9FA] hover:text-[#101828]"
@@ -592,7 +592,7 @@ function CampaignsPageContent() {
                     key={a.id}
                     type="button"
                     onClick={() => setSelectedAccountId(isSelected ? "all" : a.id)}
-                    className={`px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 text-left text-xs font-medium ${
+                    className={`px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 text-left text-xs font-medium whitespace-nowrap shrink-0 ${
                       isSelected
                         ? "bg-[#0F172A] text-white border-slate-800 shadow-xs"
                         : "bg-white text-[#475467] border-[#EAECF0] hover:bg-[#F8F9FA] hover:text-[#101828]"
@@ -654,12 +654,12 @@ function CampaignsPageContent() {
                 <BarChart3 className="w-4 h-4 text-amber-500" />
                 <span>{METRICS.find((m) => m.key === metric)?.label} por día</span>
               </h2>
-              <div className="flex rounded-lg border border-[#EAECF0] bg-[#F8F9FA] p-0.5">
+              <div className="flex rounded-lg border border-[#EAECF0] bg-[#F8F9FA] p-0.5 max-w-full overflow-x-auto scrollbar-none">
                 {METRICS.map((m) => (
                   <button
                     key={m.key}
                     onClick={() => setMetric(m.key)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                       metric === m.key
                         ? "bg-[#0F172A] text-white shadow-xs"
                         : "text-[#475467] hover:text-[#101828]"
@@ -674,9 +674,9 @@ function CampaignsPageContent() {
           </div>
 
           {/* Pestañas de Clasificación de Red (Instagram, Facebook, WhatsApp, etc.) & Buscador */}
-          <div className="p-2 bg-white rounded-2xl border border-[#EAECF0] flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
+          <div className="p-2 bg-white rounded-2xl border border-[#EAECF0] flex flex-col md:flex-row md:items-center justify-between gap-2.5 shadow-2xs">
             {/* Tabs de Red / Plataforma */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
               <button
                 type="button"
                 onClick={() => setActiveNetwork("all")}
@@ -802,9 +802,113 @@ function CampaignsPageContent() {
             </div>
           </div>
 
-          {/* Campaigns table */}
-          <div className="rounded-xl bg-white border border-[#EAECF0] shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
+          {/* Campaigns list (tarjetas nativas en móvil + tabla en escritorio) */}
+          <div className="rounded-2xl md:rounded-xl bg-white border border-[#EAECF0] shadow-xs overflow-hidden">
+            {/* Vista móvil en tarjetas limpias */}
+            <div className="md:hidden divide-y divide-[#F0EFEA]">
+              {filteredCampaigns.length === 0 ? (
+                <div className="px-4 py-10 text-center text-[#667085] space-y-3">
+                  {!data?.campaigns || data.campaigns.length === 0 ? (
+                    <>
+                      <p className="text-xs">No hay campañas sincronizadas todavía para las cuentas seleccionadas.</p>
+                      <button
+                        type="button"
+                        onClick={handleSyncCampaigns}
+                        disabled={syncing}
+                        className="px-4 py-2 rounded-full bg-[#121417] text-white text-xs font-bold inline-flex items-center gap-2 shadow-2xs cursor-pointer"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${syncing ? "animate-spin" : ""}`} />
+                        <span>{syncing ? "Sincronizando..." : "Sincronizar Campañas"}</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-xs font-medium text-[#101828]">
+                        No se encontraron campañas con los filtros actuales.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveNetwork("all");
+                          setCampaignSearch("");
+                        }}
+                        className="px-4 py-1.5 rounded-full bg-[#121417] text-white text-xs font-bold cursor-pointer"
+                      >
+                        Ver todas ({data?.campaigns?.length || 0})
+                      </button>
+                    </>
+                  )}
+                </div>
+              ) : (
+                pagedCampaigns.map((c) => {
+                  const st = STATUS_STYLES[c.status] || STATUS_STYLES.completed;
+                  const visual = getCampaignVisualInfo(c.name, c.objective);
+                  const netInfo = detectCampaignNetwork(c.name, c.platform, c.objective);
+                  const VisualIcon = visual.icon;
+
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedCampaignForAds(c)}
+                      className="w-full text-left p-4 space-y-3 active:bg-[#F8F9FA] transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-[#101828] via-[#1E293B] to-[#0F172A] border border-[#334155]/40 flex items-center justify-center shrink-0 shadow-xs">
+                          <VisualIcon className="w-4 h-4 text-amber-400" />
+                          <div className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-white shadow-xs ring-1 ring-black/10">
+                            <SocialNetworkIcon provider={netInfo.iconProvider} size="xs" />
+                          </div>
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-xs font-bold text-[#101828] leading-snug line-clamp-2">{c.name}</p>
+                            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${st.cls}`}>
+                              {st.label}
+                            </span>
+                          </div>
+                          {c.accountName && (
+                            <p className="text-[11px] text-[#667085] truncate mt-0.5">{c.accountName}</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-[11px]">
+                        <div className="rounded-xl bg-[#F8F9FA] px-3 py-2">
+                          <span className="text-[10px] text-[#667085] block">Inversión</span>
+                          <span className="font-bold text-[#101828] tabular-nums">{fmtMoney(c.spend, c.currency)}</span>
+                        </div>
+                        <div className="rounded-xl bg-[#F8F9FA] px-3 py-2">
+                          <span className="text-[10px] text-[#667085] block">Leads / Conv.</span>
+                          <span className="font-bold text-amber-700 tabular-nums">
+                            {fmtNumber(c.conversions)}
+                            {c.conversions > 0 && (
+                              <span className="font-normal text-[#667085] ml-1">({fmtMoney(c.costPerConversion, c.currency)})</span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="rounded-xl bg-[#F8F9FA] px-3 py-2">
+                          <span className="text-[10px] text-[#667085] block">Clics · CTR</span>
+                          <span className="font-semibold text-[#344054] tabular-nums">
+                            {fmtNumber(c.clicks)} · {c.ctr.toFixed(2)}%
+                          </span>
+                        </div>
+                        <div className="rounded-xl bg-[#F8F9FA] px-3 py-2">
+                          <span className="text-[10px] text-[#667085] block">Alcance / Presup.</span>
+                          <span className="font-semibold text-[#344054] tabular-nums">
+                            {fmtNumber(c.impressions)} imp.
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Vista escritorio en tabla completa */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="bg-[#F8F9FA] text-slate-500 border-b border-[#EAECF0]">
                   <tr>
@@ -1017,7 +1121,9 @@ function DailyBars({ daily, metric, currency }: { daily: DailyItem[]; metric: Me
       {h && hover !== null && (
         <div
           className="pointer-events-none absolute top-0 -translate-x-1/2 px-3 py-2 rounded-xl bg-[#0B0F19] border border-amber-500/40 text-white text-[11px] shadow-xl whitespace-nowrap z-10 backdrop-blur-md"
-          style={{ left: `${((PAD.left + hover * slot + slot / 2) / W) * 100}%` }}
+          style={{
+            left: `${Math.min(84, Math.max(16, ((PAD.left + hover * slot + slot / 2) / W) * 100))}%`,
+          }}
         >
           <div className="text-amber-300/80 text-[10px] font-medium uppercase tracking-wider">
             {new Date(`${h.date}T00:00:00Z`).toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}

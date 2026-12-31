@@ -467,7 +467,7 @@ function IntegrationsPageContent({ embedded, actionsSlot }: { embedded: boolean;
         <div className={`flex flex-wrap items-center gap-2.5 ${embedded && activeClient ? "w-full" : ""}`}>
           {/* Selector de Marca / Empresa para Aislamiento Total */}
           {clients.length > 1 && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-white rounded-xl border border-[#E8E6DF] shadow-sm">
+            <div className="flex items-center gap-2 px-3 py-2 bg-white rounded-xl border border-[#E8E6DF] shadow-sm max-w-full">
               <Building2 className="w-4 h-4 text-amber-500 shrink-0" />
               <select
                 value={activeClient?.id || "all"}
@@ -479,7 +479,7 @@ function IntegrationsPageContent({ embedded, actionsSlot }: { embedded: boolean;
                     router.push(`/marketing/integrations?clientId=${encodeURIComponent(val)}`);
                   }
                 }}
-                className="bg-transparent text-xs text-[#1F1E1D] font-semibold focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs text-[#1F1E1D] font-semibold focus:outline-none cursor-pointer max-w-[200px] sm:max-w-none truncate"
                 title="Filtrar por marca / empresa"
               >
                 <option value="all">
@@ -521,9 +521,7 @@ function IntegrationsPageContent({ embedded, actionsSlot }: { embedded: boolean;
             className="px-3.5 py-2 rounded-xl bg-[#1877F2] hover:bg-[#166fe5] text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>
-              {activeClient ? "+ Vincular canal" : "+ Vincular Canal"}
-            </span>
+            <span>Vincular canal</span>
           </button>
 
           {/* Herramientas de la marca: en la misma fila, a la derecha. El resultado se muestra debajo. */}
@@ -576,10 +574,10 @@ function IntegrationsPageContent({ embedded, actionsSlot }: { embedded: boolean;
           la lista de todas las empresas y las llaves de las plataformas no le pertenecen. */}
       {!activeClient && (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-1.5 bg-[#FAF9F5] rounded-2xl border border-[#E8E6DF]">
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+        <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
           <button
             onClick={() => setActiveView("channels")}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap ${activeView === "channels"
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap shrink-0 ${activeView === "channels"
               ? "bg-white text-[#1F1E1D] shadow-sm border border-[#E8E6DF]"
               : "text-[#716F6A] hover:text-[#1F1E1D]"
               }`}
@@ -593,7 +591,7 @@ function IntegrationsPageContent({ embedded, actionsSlot }: { embedded: boolean;
 
           <button
             onClick={() => setActiveView("clients")}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap ${activeView === "clients"
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap shrink-0 ${activeView === "clients"
               ? "bg-white text-[#1F1E1D] shadow-sm border border-[#E8E6DF]"
               : "text-[#716F6A] hover:text-[#1F1E1D]"
               }`}
@@ -607,7 +605,7 @@ function IntegrationsPageContent({ embedded, actionsSlot }: { embedded: boolean;
 
           <button
             onClick={() => setActiveView("platforms")}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap ${activeView === "platforms"
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap shrink-0 ${activeView === "platforms"
               ? "bg-white text-[#1F1E1D] shadow-sm border border-[#E8E6DF]"
               : "text-[#716F6A] hover:text-[#1F1E1D]"
               }`}

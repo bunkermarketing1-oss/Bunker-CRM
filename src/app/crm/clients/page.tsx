@@ -524,9 +524,9 @@ export default function ClientsPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Header Principal con Título y Acciones Dinámicas */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#EAECF0]">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4 pb-4 sm:pb-6 border-b border-[#EAECF0]">
         <div>
-          <h1 className="text-3xl font-semibold text-[#101828] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-[#101828] tracking-tight">
             {isClient ? "Mi Empresa" : activeTab === "directory" ? "Empresas" : "Cuentas Publicitarias"}
           </h1>
         </div>
@@ -565,7 +565,7 @@ export default function ClientsPage() {
       {/* Selector de Pestañas: Directorio Comercial vs Cuentas de Nuestros Clientes */}
       {!isClient && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-1.5 bg-[#FAF9F5] rounded-2xl border border-[#EAECF0]">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
             <button
               type="button"
               onClick={() => setActiveTab("directory")}

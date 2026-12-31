@@ -165,7 +165,7 @@ function TasksContent() {
   return (
     <div className="space-y-6 animate-fade-in-up">
       {/* Cabecera Estilo Cápsula Orvion */}
-      <div className="bg-white dark:bg-[#121417] rounded-[28px] border border-[#E2E5EB] dark:border-[#1F242D] p-6 shadow-orvion">
+      <div className="bg-white dark:bg-[#121417] rounded-[24px] sm:rounded-[28px] border border-[#E2E5EB] dark:border-[#1F242D] p-4 sm:p-6 shadow-orvion">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -211,32 +211,32 @@ function TasksContent() {
       </div>
 
       {/* KPI Cards de Resumen */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-[24px] bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion space-y-1">
-          <div className="flex items-center justify-between text-xs text-[#8C929D] font-medium">
-            <span>Total de Tareas</span>
-            <CheckSquare className="w-4 h-4 text-amber-500" />
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="p-3 sm:p-4 rounded-[20px] sm:rounded-[24px] bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion space-y-0.5 sm:space-y-1">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-[#8C929D] font-medium gap-1">
+            <span className="truncate">Total</span>
+            <CheckSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black text-[#121417] dark:text-white">{tasks.length}</div>
-          <div className="text-[11px] text-[#8C929D] font-medium">Asignadas a la cuenta</div>
+          <div className="text-xl sm:text-2xl font-black text-[#121417] dark:text-white tabular-nums">{tasks.length}</div>
+          <div className="hidden sm:block text-[11px] text-[#8C929D] font-medium">Asignadas a la cuenta</div>
         </div>
 
-        <div className="p-4 rounded-[24px] bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion space-y-1">
-          <div className="flex items-center justify-between text-xs text-[#8C929D] font-medium">
-            <span>Pendientes por Realizar</span>
-            <Clock className="w-4 h-4 text-amber-500" />
+        <div className="p-3 sm:p-4 rounded-[20px] sm:rounded-[24px] bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion space-y-0.5 sm:space-y-1">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-[#8C929D] font-medium gap-1">
+            <span className="truncate">Pendientes</span>
+            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black text-amber-500">{pendingCount}</div>
-          <div className="text-[11px] text-[#8C929D] font-medium">Compromisos activos</div>
+          <div className="text-xl sm:text-2xl font-black text-amber-500 tabular-nums">{pendingCount}</div>
+          <div className="hidden sm:block text-[11px] text-[#8C929D] font-medium">Compromisos activos</div>
         </div>
 
-        <div className="p-4 rounded-[24px] bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion space-y-1">
-          <div className="flex items-center justify-between text-xs text-[#8C929D] font-medium">
-            <span>Completadas</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+        <div className="p-3 sm:p-4 rounded-[20px] sm:rounded-[24px] bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion space-y-0.5 sm:space-y-1">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-[#8C929D] font-medium gap-1">
+            <span className="truncate">Listas</span>
+            <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
           </div>
-          <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{completedCount}</div>
-          <div className="text-[11px] text-[#8C929D] font-medium">Registradas con éxito</div>
+          <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">{completedCount}</div>
+          <div className="hidden sm:block text-[11px] text-[#8C929D] font-medium">Registradas con éxito</div>
         </div>
       </div>
 
@@ -268,7 +268,7 @@ function TasksContent() {
       )}
 
       {/* Filtros por Estado */}
-      <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-[#121417] rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion w-fit">
+      <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-[#121417] rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion max-w-full w-fit overflow-x-auto scrollbar-none">
         {[
           { id: "all", label: `Todas (${tasks.length})` },
           { id: "pending", label: `Pendientes (${pendingCount})` },
@@ -278,7 +278,7 @@ function TasksContent() {
             key={tab.id}
             type="button"
             onClick={() => setStatusFilter(tab.id)}
-            className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               statusFilter === tab.id
                 ? "bg-[#121417] text-white dark:bg-white dark:text-[#121417] shadow-xs"
                 : "text-[#8C929D] hover:text-[#121417] dark:hover:text-white hover:bg-[#F3F4F7] dark:hover:bg-[#1E2229]"

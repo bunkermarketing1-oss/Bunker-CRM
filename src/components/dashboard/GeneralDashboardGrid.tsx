@@ -53,7 +53,7 @@ export default function GeneralDashboardGrid({
   return (
     <div className="space-y-6">
       {/* 4 Tarjetas Métricas Superiores Estilo Cápsula Orvion */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           emphasis
           icon={Building2}
@@ -98,9 +98,9 @@ export default function GeneralDashboardGrid({
       </div>
 
       {/* Barra de Filtros y Búsqueda en Cápsula Flotante */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-2 bg-white dark:bg-[#121417] rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 lg:gap-3 p-2.5 lg:p-2 bg-white dark:bg-[#121417] rounded-[24px] lg:rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion">
         {/* Pestañas de filtro rápido en cápsula */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pl-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none lg:pl-2">
           <button
             type="button"
             onClick={() => setFilterTab("all")}
@@ -138,8 +138,8 @@ export default function GeneralDashboardGrid({
         </div>
 
         {/* Buscador cápsula con contador */}
-        <div className="flex items-center gap-2 pr-1">
-          <div className="relative flex-1 sm:w-72">
+        <div className="flex items-center gap-2 lg:pr-1">
+          <div className="relative flex-1 lg:w-72">
             <Search className="w-4 h-4 text-[#8C929D] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"

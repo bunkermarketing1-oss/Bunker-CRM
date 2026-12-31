@@ -664,7 +664,7 @@ function LeadsPageContent() {
           {/* Filter Pills */}
           <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             {/* Status Selector */}
-            <div className="flex items-center gap-1 bg-[#F8F9FA] dark:bg-[#1A1D24] p-1 rounded-full border border-[#E2E5EB] dark:border-[#2A2E37] text-xs">
+            <div className="flex items-center gap-1 bg-[#F8F9FA] dark:bg-[#1A1D24] p-1 rounded-full border border-[#E2E5EB] dark:border-[#2A2E37] text-xs max-w-full overflow-x-auto scrollbar-none">
               {[
                 { id: "all", label: "Todos" },
                 { id: "new", label: "Nuevo" },
@@ -675,7 +675,7 @@ function LeadsPageContent() {
                 <button
                   key={st.id}
                   onClick={() => setStatusFilter(st.id)}
-                  className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                     statusFilter === st.id
                       ? "bg-[#121417] text-white dark:bg-white dark:text-[#121417] shadow-xs"
                       : "text-[#667085] hover:text-[#121417] dark:text-[#8C929D] dark:hover:text-white"
@@ -690,7 +690,7 @@ function LeadsPageContent() {
             <select
               value={sourceFilter}
               onChange={(e) => setSourceFilter(e.target.value)}
-              className="bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-full px-3.5 py-1.5 text-xs text-[#121417] dark:text-white focus:outline-hidden font-semibold cursor-pointer shadow-2xs"
+              className="flex-1 sm:flex-initial min-w-[140px] bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] rounded-full px-3.5 py-1.5 text-xs text-[#121417] dark:text-white focus:outline-hidden font-semibold cursor-pointer shadow-2xs"
             >
               <option value="all">Todos los Canales</option>
               <option value="meta_ads">Meta Ads (Instagram / FB)</option>
@@ -756,7 +756,155 @@ function LeadsPageContent() {
           )}
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Vista móvil en tarjetas limpias */}
+        <div className="md:hidden divide-y divide-[#E2E5EB] dark:divide-[#1F242D]">
+          {loading ? (
+            <div className="py-12 text-center text-[#667085] dark:text-[#8C929D] text-xs">
+              <Loader2 className="w-5 h-5 animate-spin mx-auto text-amber-500 mb-2" />
+              <span>Cargando prospectos en tiempo real...</span>
+            </div>
+          ) : activeLeads.length === 0 ? (
+            <div className="py-12 px-4 text-center text-[#667085] dark:text-[#8C929D] text-xs space-y-2">
+              <Inbox className="w-6 h-6 mx-auto text-[#8C929D] mb-1 opacity-70" />
+              <p className="font-semibold text-[#121417] dark:text-white">No se encontraron prospectos con los filtros actuales.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("all");
+                  setSourceFilter("all");
+                  setOwnerFilter("all");
+                }}
+                className="px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 cursor-pointer"
+              >
+                Restablecer filtros
+              </button>
+            </div>
+          ) : (
+            paginatedLeads.map((lead) => {
+              const score = lead.qualification || 75;
+              const waNumber = getWhatsAppNumber(lead);
+              const contextLine = Array.from(
+                new Set([lead.companyName, lead.client?.name].filter((value): value is string => Boolean(value)))
+              ).join(" · ");
+              const menuItems: ActionMenuItem[] = [
+                { key: "answers", label: "Ver respuestas del formulario", icon: FileText, onSelect: () => setSelectedLead(lead) },
+                { key: "edit", label: "Editar prospecto", icon: Edit, onSelect: () => handleOpenEdit(lead) },
+                ...(isAdmin
+                  ? [{ key: "delete", label: "Eliminar prospecto", icon: Trash2, onSelect: () => handleDelete(lead.id) }]
+                  : []),
+              ];
+
+              return (
+                <div key={lead.id} className="p-4 space-y-3 bg-white dark:bg-[#121417]">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Link href={`/crm/leads/${lead.id}`} className="shrink-0 relative inline-block">
+                        <LeadAvatar name={lead.name} avatarUrl={lead.avatarUrl} size="md" />
+                        {lead.source && (
+                          <div className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-white dark:bg-[#121417] shadow-2xs border border-white dark:border-[#1F242D]">
+                            <SocialNetworkIcon
+                              type={
+                                lead.source.includes("instagram")
+                                  ? "instagram"
+                                  : lead.source.includes("facebook") || lead.source.includes("messenger")
+                                  ? "facebook"
+                                  : lead.source.includes("whatsapp")
+                                  ? "whatsapp"
+                                  : lead.source.includes("tiktok")
+                                  ? "tiktok"
+                                  : "meta"
+                              }
+                              size="xs"
+                            />
+                          </div>
+                        )}
+                      </Link>
+                      <div className="min-w-0">
+                        <Link
+                          href={`/crm/leads/${lead.id}`}
+                          className="font-bold text-sm text-[#121417] dark:text-white hover:text-amber-600 block truncate leading-tight"
+                        >
+                          {lead.name}
+                        </Link>
+                        {contextLine && (
+                          <p className="text-[11px] text-[#667085] dark:text-[#8C929D] truncate mt-0.5">{contextLine}</p>
+                        )}
+                        <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                          <LeadStatusBadge status={lead.status} />
+                          <span className="text-[11px] font-bold text-[#121417] dark:text-white tabular-nums">
+                            ${(lead.estimatedValue || 0).toLocaleString()}
+                          </span>
+                          <span
+                            className={`text-[11px] font-extrabold inline-flex items-center gap-0.5 tabular-nums ${
+                              score >= 80
+                                ? "text-amber-600 dark:text-amber-400"
+                                : score >= 60
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-red-600 dark:text-red-400"
+                            }`}
+                          >
+                            {score >= 90 && <Flame className="w-3 h-3 text-amber-500 fill-amber-500" />}
+                            IA {score}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <ActionMenu items={menuItems} />
+                  </div>
+
+                  <div className="text-[11px] text-[#667085] dark:text-[#8C929D] space-y-0.5">
+                    {(lead.phone || lead.normalizedPhone) && (
+                      <p className="tabular-nums font-medium text-[#121417] dark:text-white">
+                        {lead.phone || lead.normalizedPhone}
+                      </p>
+                    )}
+                    {lead.email && <p className="truncate">{lead.email}</p>}
+                    <p className="text-[10px] truncate">
+                      {lead.source.replace(/_/g, " ")} · {lead.owner ? lead.owner.name : "Sin asignar"}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1 flex-wrap">
+                    <Link
+                      href={`/inbox?search=${encodeURIComponent(lead.name)}`}
+                      className="px-3 py-1.5 rounded-full bg-[#F8F9FA] dark:bg-[#1A1D24] border border-[#E2E5EB] dark:border-[#2A2E37] text-[11px] font-bold text-[#121417] dark:text-white inline-flex items-center gap-1.5"
+                    >
+                      <Inbox className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Chat</span>
+                    </Link>
+                    {waNumber && (
+                      <a
+                        href={`https://wa.me/${waNumber}?text=${encodeURIComponent(
+                          `Hola ${lead.name}, te escribo de Bunker Agency para dar seguimiento a tu requerimiento comercial.`
+                        )}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>WhatsApp</span>
+                      </a>
+                    )}
+                    {lead.status !== "converted" && (
+                      <button
+                        type="button"
+                        onClick={() => handleConvert(lead.id)}
+                        className="ml-auto rounded-full bg-[#121417] dark:bg-white text-white dark:text-[#121417] px-3 py-1.5 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <ArrowRightCircle className="w-3.5 h-3.5 text-amber-400 dark:text-[#121417]" />
+                        <span>Convertir</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Vista escritorio en tabla completa */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[#E2E5EB] dark:border-[#1F242D] text-[11px] font-bold text-[#667085] dark:text-[#8C929D] bg-[#F8F9FA]/60 dark:bg-[#1A1D24]/60">
@@ -1008,7 +1156,7 @@ function LeadsPageContent() {
               <span className="text-[#8C929D]">({totalLeadsCount.toLocaleString()} prospectos en total)</span>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 flex-wrap justify-center">
               <button
                 type="button"
                 onClick={() => handlePageChange(1)}

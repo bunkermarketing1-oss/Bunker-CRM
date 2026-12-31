@@ -164,7 +164,7 @@ function PipelineContent() {
   return (
     <div className="space-y-6 animate-fade-in-up">
       {/* Header Orvion Capsule */}
-      <div className="bg-white dark:bg-[#121417] rounded-[28px] border border-[#E2E5EB] dark:border-[#1F242D] p-6 shadow-orvion">
+      <div className="bg-white dark:bg-[#121417] rounded-[24px] sm:rounded-[28px] border border-[#E2E5EB] dark:border-[#1F242D] p-4 sm:p-6 shadow-orvion">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-1">
             <h1 className="text-2xl sm:text-3xl font-black text-[#121417] dark:text-white tracking-tight">
@@ -224,8 +224,29 @@ function PipelineContent() {
         </div>
       )}
 
+      {/* Acceso rápido por etapa en móvil (salto directo a la columna) */}
+      {stages.length > 1 && (
+        <div className="md:hidden flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+          {stages.map((stage) => (
+            <button
+              key={stage.id}
+              type="button"
+              onClick={() => {
+                const el = document.getElementById(`pipeline-stage-${stage.id}`);
+                el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+              }}
+              className="px-3 py-1.5 rounded-full bg-white dark:bg-[#121417] border border-[#E2E5EB] dark:border-[#1F242D] text-[11px] font-bold text-[#121417] dark:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-2xs cursor-pointer"
+            >
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: stage.color || "#F59E0B" }} />
+              <span>{stage.name}</span>
+              <span className="text-[10px] text-[#8C929D] tabular-nums">({stage.opportunities.length})</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Kanban Board Columns Grid */}
-      <div className="flex gap-4 overflow-x-auto pb-6 pt-1 select-none scrollbar-thin">
+      <div className="flex gap-3.5 sm:gap-4 overflow-x-auto pb-6 pt-1 select-none scrollbar-none snap-x snap-mandatory sm:snap-none">
         {stages.map((stage, stageIdx) => {
           const stageTotal = stage.opportunities.reduce(
             (acc: number, opp: OpportunityItem) => acc + (opp.value || 0),
@@ -235,7 +256,8 @@ function PipelineContent() {
           return (
             <div
               key={stage.id}
-              className="w-80 flex-shrink-0 flex flex-col rounded-[26px] bg-white/70 dark:bg-[#121417]/80 backdrop-blur-md border border-[#E2E5EB] dark:border-[#1F242D] max-h-[78vh] shadow-orvion transition-all"
+              id={`pipeline-stage-${stage.id}`}
+              className="w-[86vw] max-w-[330px] sm:w-80 sm:max-w-none flex-shrink-0 snap-center sm:snap-align-none flex flex-col rounded-[26px] bg-white/70 dark:bg-[#121417]/80 backdrop-blur-md border border-[#E2E5EB] dark:border-[#1F242D] max-h-[72dvh] sm:max-h-[78vh] shadow-orvion transition-all"
             >
               {/* Cabecera de la Columna */}
               <div className="p-4 border-b border-[#F2F4F7] dark:border-[#1F242D] bg-white dark:bg-[#16181F] rounded-t-[26px] flex items-center justify-between">

@@ -234,7 +234,7 @@ export function UsersManagementPanel() {
       )}
 
       {/* Controles de Búsqueda y Filtros Rápidos */}
-      <div className="p-2.5 bg-white dark:bg-[#121417] rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+      <div className="p-3 md:p-2.5 bg-white dark:bg-[#121417] rounded-[24px] md:rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[#8C929D] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input

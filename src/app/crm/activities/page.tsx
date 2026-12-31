@@ -208,7 +208,7 @@ function ActivitiesContent() {
             )}
           </div>
 
-          <h1 className="text-3xl font-extrabold text-[#121417] dark:text-white tracking-tight leading-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#121417] dark:text-white tracking-tight leading-tight">
             Bitácora de Actividades Comerciales
           </h1>
           <p className="text-xs text-[#8C929D] font-medium flex items-center gap-1.5">
@@ -324,7 +324,7 @@ function ActivitiesContent() {
 
       {/* Timeline de Actividades en Panel Orvion */}
       <div className="bg-white dark:bg-[#121417] rounded-[28px] border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#E2E5EB] dark:border-[#1F242D] flex items-center justify-between bg-white dark:bg-[#121417]">
+        <div className="px-4 sm:px-6 py-4 border-b border-[#E2E5EB] dark:border-[#1F242D] flex items-center justify-between gap-2 bg-white dark:bg-[#121417]">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-xs" />
             <span className="text-sm font-bold text-[#121417] dark:text-white">

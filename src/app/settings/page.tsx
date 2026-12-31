@@ -79,13 +79,13 @@ function BrandSettings({ clientId, canConfigureAi }: { clientId: string; canConf
 
       {tabs.length > 1 && (
         <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#121417] rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion w-fit">
+        <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#121417] rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion max-w-full w-fit overflow-x-auto scrollbar-none">
           {tabs.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+              className={`px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 tab === item.id
                   ? "bg-[#121417] text-white dark:bg-white dark:text-[#121417] shadow-xs"
                   : "text-[#8C929D] hover:text-[#121417] dark:hover:text-white hover:bg-[#F3F4F7] dark:hover:bg-[#1E2229]"
@@ -140,12 +140,12 @@ function AgencySettings() {
       />
 
       {/* Selector de pestañas estilo Cápsula Orvion */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#121417] rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion w-fit">
+      <div className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-[#121417] rounded-full border border-[#E2E5EB] dark:border-[#1F242D] shadow-orvion max-w-full w-fit overflow-x-auto scrollbar-none">
         {isAdmin && (
           <button
             type="button"
             onClick={() => setActiveTab("users")}
-            className={`px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === "users"
                 ? "bg-[#121417] text-white dark:bg-white dark:text-[#121417] shadow-xs"
                 : "text-[#8C929D] hover:text-[#121417] dark:hover:text-white hover:bg-[#F3F4F7] dark:hover:bg-[#1E2229]"
@@ -159,7 +159,7 @@ function AgencySettings() {
         <button
           type="button"
           onClick={() => setActiveTab("agency")}
-          className={`px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+          className={`px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === "agency"
               ? "bg-[#121417] text-white dark:bg-white dark:text-[#121417] shadow-xs"
               : "text-[#8C929D] hover:text-[#121417] dark:hover:text-white hover:bg-[#F3F4F7] dark:hover:bg-[#1E2229]"
@@ -173,7 +173,7 @@ function AgencySettings() {
           <button
             type="button"
             onClick={() => setActiveTab("server")}
-            className={`px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-3.5 sm:px-4 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === "server"
                 ? "bg-[#121417] text-white dark:bg-white dark:text-[#121417] shadow-xs"
                 : "text-[#8C929D] hover:text-[#121417] dark:hover:text-white hover:bg-[#F3F4F7] dark:hover:bg-[#1E2229]"
