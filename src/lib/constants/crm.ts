@@ -108,5 +108,6 @@ export type ActivityType = ValueOf<typeof ACTIVITY_TYPE>;
 export const ACTIVITY_OUTCOME = {
   COMPLETED: "completed",
   PENDING: "pending",
+  MISSED: "missed",
 } as const;
 

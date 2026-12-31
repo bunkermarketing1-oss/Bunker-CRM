@@ -9,6 +9,7 @@ import {
   getTwilioConfig,
   getTwilioVoiceConfig,
   startCallRecording,
+  TwilioApiError,
   twilioWebhookUrl,
 } from "@/lib/integrations/twilio";
 import { createVoiceAccessToken } from "@/lib/integrations/twilio-voice-token";
@@ -16,7 +17,7 @@ import { conferenceTwiml, dialClientsTwiml, emptyTwiml, sayTwiml } from "@/lib/i
 import { ensureTwilioRuntimeConfig } from "@/services/integrations.service";
 import { analyzeCall } from "@/services/call-intelligence.service";
 import { isAllowedCallDestination, parseAllowedCountries, statusesThatCanAdvanceTo } from "@/lib/voice-policy";
-import { ACTIVITY_TYPE, LEAD_SOURCE, LEAD_STATUS } from "@/lib/constants/crm";
+import { ACTIVITY_OUTCOME, ACTIVITY_TYPE, LEAD_SOURCE, LEAD_STATUS } from "@/lib/constants/crm";
 import { validateAndNormalizePhone } from "@/lib/phone";
 import {
   CALL_CALLBACK_LEG,
@@ -499,7 +500,7 @@ async function connectAgent(userId: string, callId: string, agentCallSid: string
 
   const call = await prisma.call.findUnique({
     where: { id: callId },
-    select: { id: true, conferenceName: true, fromNumber: true, toNumber: true },
+    select: { id: true, conferenceName: true, fromNumber: true, toNumber: true, leadId: true, clientId: true, userId: true },
   });
   if (!call?.conferenceName) return sayTwiml(CALL_ERROR_TEXT);
 
@@ -513,9 +514,31 @@ async function connectAgent(userId: string, callId: string, agentCallSid: string
     });
     await prisma.call.update({ where: { id: call.id }, data: { customerCallSid } });
   } catch (error) {
+    const twilioCode = error instanceof TwilioApiError ? error.code : undefined;
+    const reason =
+      twilioCode === 21215
+        ? "Twilio tiene bloqueadas las llamadas a este país. Habilítalo en Voice Geo Permissions de tu consola de Twilio."
+        : error instanceof Error
+          ? error.message
+          : CALL_ERROR_TEXT;
     console.error(`Llamada ${call.id}: no se pudo marcar al lead:`, error);
     await finishCall(call.id, CALL_STATUS.FAILED, null);
-    return sayTwiml(CALL_ERROR_TEXT);
+    if (call.leadId) {
+      await prisma.activity
+        .create({
+          data: {
+            leadId: call.leadId,
+            clientId: call.clientId,
+            userId: call.userId,
+            type: ACTIVITY_TYPE.CALL,
+            title: "Llamada saliente no conectada",
+            description: `No se pudo marcar a ${call.toNumber}. ${reason}`,
+            outcome: ACTIVITY_OUTCOME.MISSED,
+          },
+        })
+        .catch(() => {});
+    }
+    return sayTwiml(twilioCode === 21215 ? reason : CALL_ERROR_TEXT);
   }
 
   // Sin `record` en la conferencia: si la línea graba, se empieza después del aviso (applyVoiceCallback).
@@ -586,15 +609,25 @@ export async function hangupCall(scope: TenantScope, callId: string) {
 // Entrante
 // ---------------------------------------------------------------------------
 
-/** Asesores a los que timbra una entrante: los del cliente de la línea o, si no tiene, los de Bunker. */
+/**
+ * Asesores a los que timbra una entrante: los del cliente de la línea o, si esa marca aún no tiene
+ * asesores de portal propios, los administradores de Bunker para que la llamada nunca se pierda.
+ */
 async function inboundAgents(organizationId: string, clientId: string | null) {
-  const users = await prisma.user.findMany({
-    where: clientId
-      ? { isActive: true, clientId }
-      : { isActive: true, clientId: null, role: ROLES.ADMIN, memberships: { some: { organizationId } } },
+  if (clientId) {
+    const brandUsers = await prisma.user.findMany({
+      where: { isActive: true, clientId },
+      select: { id: true },
+    });
+    if (brandUsers.length > 0) {
+      return brandUsers.map((u) => identityFor(u.id));
+    }
+  }
+  const adminUsers = await prisma.user.findMany({
+    where: { isActive: true, clientId: null, role: ROLES.ADMIN, memberships: { some: { organizationId } } },
     select: { id: true },
   });
-  return users.map((u) => identityFor(u.id));
+  return adminUsers.map((u) => identityFor(u.id));
 }
 
 export async function handleInboundCall(params: Record<string, string>) {

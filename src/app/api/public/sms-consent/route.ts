@@ -10,8 +10,10 @@ const publicSmsConsentSchema = z.object({
   phone: z.string().trim().min(7, "El número telefónico es obligatorio."),
   email: z.string().trim().email("Formato de correo electrónico inválido.").optional().or(z.literal("")),
   consent: z.boolean().refine((val) => val === true, {
-    message: "Debes aceptar los términos de consentimiento SMS para continuar.",
+    message: "Debes aceptar al menos una opción de consentimiento SMS para continuar.",
   }),
+  transactionalConsent: z.boolean().optional(),
+  marketingConsent: z.boolean().optional(),
   language: z.enum(["es", "en"]).default("es"),
 });
 
@@ -30,7 +32,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { name, phone, email, language } = parsed.data;
+    const { name, phone, email, language, transactionalConsent, marketingConsent } = parsed.data;
 
     // Validar teléfono E.164
     const phoneCheck = validateAndNormalizePhone(phone);
@@ -131,6 +133,8 @@ export async function POST(req: NextRequest) {
             ip: req.headers.get("x-forwarded-for") || "unknown",
             userAgent: req.headers.get("user-agent") || "unknown",
             sourceUrl: "https://bunkervip.com/sms-consent",
+            transactionalConsent: transactionalConsent ?? true,
+            marketingConsent: marketingConsent ?? false,
             timestamp: now.toISOString(),
             compliance: "Twilio_A2P_10DLC_CTIA",
           }),

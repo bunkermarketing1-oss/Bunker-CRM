@@ -43,10 +43,14 @@ const CONTENT = {
     emailLabel: "Correo electrónico (opcional)",
     emailPlaceholder: "tu-correo@ejemplo.com",
     consentTextBefore:
-      "Acepto expresamente recibir mensajes de texto (SMS) automatizados y personalizados de ",
+      "Acepto recibir mensajes de texto (SMS) no promocionales de ",
     companyHighlight: `${COMPANY_NAME} (${DBA_NAME})`,
     consentTextMiddle:
-      " sobre confirmación de citas, soporte al cliente, seguimiento de proyectos y notificaciones comerciales al número provisto. Entiendo que mi consentimiento no es una condición para comprar productos o servicios. La frecuencia de mensajes es variable. ",
+      " para confirmación de citas, soporte al cliente y seguimiento de proyectos al número provisto. Entiendo que mi consentimiento no es condición de compra. La frecuencia de mensajes varía. ",
+    marketingConsentBefore:
+      "(Opcional) Acepto recibir mensajes de texto (SMS) promocionales y de marketing de ",
+    marketingConsentMiddle:
+      " con ofertas especiales y novedades al número provisto. Entiendo que este consentimiento es opcional y no es condición de compra. ",
     ratesNotice: "Pueden aplicarse tarifas estándar de mensajes y datos según tu operador (Msg & data rates may apply).",
     optOutNotice:
       " Puedes cancelar la suscripción en cualquier momento respondiendo con la palabra STOP a cualquiera de nuestros mensajes. Para solicitar asistencia responde con la palabra HELP o escríbenos a ",
@@ -95,10 +99,14 @@ const CONTENT = {
     emailLabel: "Email address (optional)",
     emailPlaceholder: "you@example.com",
     consentTextBefore:
-      "I expressly consent to receive automated and personalized SMS text messages from ",
+      "I agree to receive non-marketing SMS text messages from ",
     companyHighlight: `${COMPANY_NAME} (${DBA_NAME})`,
     consentTextMiddle:
-      " regarding appointment confirmations, customer support, project updates, and marketing communications at the phone number provided above. I understand that consent is not a condition of purchasing any goods or services. Message frequency varies. ",
+      " regarding appointment confirmations, customer support, and project updates at the phone number provided above. Consent is not a condition of purchase. Message frequency varies. ",
+    marketingConsentBefore:
+      "(Optional) I agree to receive marketing and promotional SMS text messages from ",
+    marketingConsentMiddle:
+      " regarding special offers and agency updates at the phone number provided above. Consent is optional and not a condition of purchase. ",
     ratesNotice: "Message and data rates may apply.",
     optOutNotice:
       " You can unsubscribe at any time by replying STOP to any text message. For help, reply HELP or contact us at ",
@@ -137,6 +145,8 @@ export default function SmsConsentPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(false);
+  const hasAnyConsent = consent || marketingConsent;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{
@@ -174,11 +184,11 @@ export default function SmsConsentPage() {
       return;
     }
 
-    if (!consent) {
+    if (!hasAnyConsent) {
       setError(
         lang === "en"
-          ? "You must check the consent checkbox to agree to receive SMS communications."
-          : "Debes marcar la casilla para confirmar tu consentimiento de recepción de SMS."
+          ? "Please select at least one SMS consent option above to continue."
+          : "Selecciona al menos una opción de consentimiento SMS para continuar."
       );
       return;
     }
@@ -192,7 +202,9 @@ export default function SmsConsentPage() {
           name: name.trim(),
           phone: phone.trim(),
           email: email.trim() || undefined,
-          consent: true,
+          consent: hasAnyConsent,
+          transactionalConsent: consent,
+          marketingConsent,
           language: lang,
         }),
       });
@@ -221,6 +233,7 @@ export default function SmsConsentPage() {
     setPhone("");
     setEmail("");
     setConsent(false);
+    setMarketingConsent(false);
     setError(null);
     setSuccessData(null);
   };
@@ -413,16 +426,16 @@ export default function SmsConsentPage() {
                 </div>
               </div>
 
-              {/* Unchecked-by-default SMS Consent Checkbox (Strict CTIA/Twilio Compliance) */}
-              <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#181B22] border border-[#E2E5EB] dark:border-[#242A35] space-y-3">
+              {/* Two separate unchecked-by-default SMS checkboxes (CTIA & Twilio A2P 10DLC 30913 compliance) */}
+              <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-[#181B22] border border-[#E2E5EB] dark:border-[#242A35] space-y-4">
                 <label className="flex items-start gap-3 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     id="sms-opt-in-checkbox"
-                    name="sms-consent"
+                    name="sms-transactional-consent"
                     checked={consent}
                     onChange={(e) => setConsent(e.target.checked)}
-                    className="mt-1 h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500 cursor-pointer accent-amber-500"
+                    className="mt-1 h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500 cursor-pointer accent-amber-500 shrink-0"
                   />
                   <span className="text-xs leading-relaxed text-[#475467] dark:text-[#94A3B8]">
                     {t.consentTextBefore}
@@ -461,12 +474,41 @@ export default function SmsConsentPage() {
                     {t.dot}
                   </span>
                 </label>
+
+                <label className="flex items-start gap-3 cursor-pointer select-none pt-3 border-t border-[#E2E5EB] dark:border-[#242A35]">
+                  <input
+                    type="checkbox"
+                    id="sms-marketing-opt-in-checkbox"
+                    name="sms-marketing-consent"
+                    checked={marketingConsent}
+                    onChange={(e) => setMarketingConsent(e.target.checked)}
+                    className="mt-1 h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500 cursor-pointer accent-amber-500 shrink-0"
+                  />
+                  <span className="text-xs leading-relaxed text-[#475467] dark:text-[#94A3B8]">
+                    {t.marketingConsentBefore}
+                    <strong className="text-[#121417] dark:text-white">
+                      {t.companyHighlight}
+                    </strong>
+                    {t.marketingConsentMiddle}
+                    <span className="font-semibold text-amber-700 dark:text-amber-400">
+                      {t.ratesNotice}
+                    </span>
+                    {t.optOutNotice}
+                    <a
+                      href={`mailto:${CONTACT_EMAIL}`}
+                      className="underline text-amber-600 dark:text-amber-400 hover:text-amber-700"
+                    >
+                      {CONTACT_EMAIL}
+                    </a>
+                    .
+                  </span>
+                </label>
               </div>
 
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={loading || !consent}
+                disabled={loading || !hasAnyConsent}
                 className="w-full py-3.5 px-6 rounded-2xl font-bold text-sm bg-amber-500 hover:bg-amber-600 text-black shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (

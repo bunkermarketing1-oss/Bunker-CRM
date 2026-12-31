@@ -637,6 +637,7 @@ export async function checkWhatsAppLine(organizationId: string, accountId: strin
       displayPhone: inspected.phone.displayPhone,
       verifiedName: inspected.phone.verifiedName,
       qualityRating: inspected.phone.qualityRating,
+      warnings: inspected.phone.warnings,
       error: null,
     };
   }

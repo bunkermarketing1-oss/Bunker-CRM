@@ -104,6 +104,8 @@ export interface WhatsAppLineStatus {
   displayPhone: string | null;
   verifiedName: string | null;
   qualityRating: string | null;
+  /** Avisos no bloqueantes de salud en Meta (p. ej. falta método de pago o zona horaria para plantillas). */
+  warnings?: string[];
   /** Si no está bien: qué pasa y cómo arreglarlo. */
   error: string | null;
 }

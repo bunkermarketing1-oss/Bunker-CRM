@@ -34,6 +34,18 @@ export interface WhatsAppPhoneDetails {
   displayPhone: string;
   verifiedName: string | null;
   qualityRating: string | null;
+  warnings?: string[];
+}
+
+interface RawHealthError {
+  error_code?: number;
+  error_description?: string;
+}
+
+interface RawHealthEntity {
+  entity_type?: string;
+  can_send_message?: string;
+  errors?: RawHealthError[];
 }
 
 interface RawPhone {
@@ -41,18 +53,46 @@ interface RawPhone {
   display_phone_number?: string;
   verified_name?: string;
   quality_rating?: string;
+  health_status?: {
+    can_send_message?: string;
+    entities?: RawHealthEntity[];
+  };
+}
+
+// Códigos de salud de Meta relevantes para mensajería (se omiten 138024/138025 que son solo de llamadas SIP).
+const HEALTH_WARNING_BY_CODE: Record<number, string> = {
+  141006: "Falta configurar o corregir el método de pago en Meta Business Manager (bloquea plantillas iniciadas por la empresa; responder chats de 24 h sí funciona).",
+  141007: "Falta configurar la zona horaria de la cuenta de WhatsApp en Meta Business Manager.",
+  131042: "Hay un problema de facturación en la cuenta de WhatsApp Business en Meta.",
+};
+
+function extractHealthWarnings(raw: RawPhone): string[] {
+  const entities = raw.health_status?.entities || [];
+  const warnings: string[] = [];
+  for (const entity of entities) {
+    for (const err of entity.errors || []) {
+      const code = err.error_code;
+      if (!code || code === 138024 || code === 138025) continue;
+      const msg = HEALTH_WARNING_BY_CODE[code] || err.error_description;
+      if (msg && !warnings.includes(msg)) warnings.push(msg);
+    }
+  }
+  return warnings;
 }
 
 function toPhoneDetails(raw: RawPhone): WhatsAppPhoneDetails {
+  const warnings = extractHealthWarnings(raw);
   return {
     id: raw.id,
     displayPhone: raw.display_phone_number || raw.id,
     verifiedName: raw.verified_name ?? null,
     qualityRating: raw.quality_rating ?? null,
+    ...(warnings.length > 0 ? { warnings } : {}),
   };
 }
 
 const PHONE_FIELDS = "id,display_phone_number,verified_name,quality_rating";
+const PHONE_FIELDS_WITH_HEALTH = `${PHONE_FIELDS},health_status`;
 
 export type WhatsAppIdInspection =
   | { kind: "phone"; phone: WhatsAppPhoneDetails }
@@ -61,7 +101,10 @@ export type WhatsAppIdInspection =
 
 /** Dice qué es realmente un ID: el de un número de teléfono, el de una cuenta (WABA) o algo que el token no alcanza. */
 export async function inspectWhatsAppId(id: string, token: string): Promise<WhatsAppIdInspection> {
-  const asPhone = await graphGet<RawPhone>(`${encodeURIComponent(id)}?fields=${PHONE_FIELDS}`, token);
+  let asPhone = await graphGet<RawPhone>(`${encodeURIComponent(id)}?fields=${PHONE_FIELDS_WITH_HEALTH}`, token);
+  if (!asPhone.ok) {
+    asPhone = await graphGet<RawPhone>(`${encodeURIComponent(id)}?fields=${PHONE_FIELDS}`, token);
+  }
   if (asPhone.ok && asPhone.data.display_phone_number) {
     return { kind: "phone", phone: toPhoneDetails(asPhone.data) };
   }
