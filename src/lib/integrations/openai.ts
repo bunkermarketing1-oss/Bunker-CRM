@@ -1,8 +1,12 @@
 /**
  * Cliente mínimo de IA por REST (fetch, sin SDK) compatible con OpenAI y Google Gemini.
  * - OpenAI: `AI_API_KEY` o `OPENAI_API_KEY`
- * - Gemini: `GEMINI_API_KEY` (o `AI_API_KEY` que empiece por `AIza` / `AI_PROVIDER=gemini`)
+ * - Gemini: `GEMINI_API_KEY` (o `AI_API_KEY` que empiece por `AIza` / `AQ.` o `AI_PROVIDER=gemini`)
  */
+
+function isGeminiApiKey(key: string): boolean {
+  return key.startsWith("AIza") || key.startsWith("AQ.");
+}
 
 import {
   AI_PROVIDER,
@@ -29,7 +33,7 @@ export function getAiConfig(): AiConfig {
   const geminiModel = process.env.GEMINI_MODEL?.trim();
 
   if (aiKey) {
-    const isGemini = explicitProvider === AI_PROVIDER.GEMINI || aiKey.startsWith("AIza");
+    const isGemini = explicitProvider === AI_PROVIDER.GEMINI || isGeminiApiKey(aiKey);
     return {
       apiKey: aiKey,
       provider: isGemini ? AI_PROVIDER.GEMINI : AI_PROVIDER.OPENAI,
@@ -92,7 +96,7 @@ interface GeminiGenerateResponse {
 
 function detectProvider(input: ChatCompletionInput): AiProvider {
   if (input.provider) return input.provider;
-  if (input.apiKey.startsWith("AIza") || input.model.toLowerCase().startsWith("gemini")) {
+  if (isGeminiApiKey(input.apiKey) || input.model.toLowerCase().startsWith("gemini")) {
     return AI_PROVIDER.GEMINI;
   }
   return AI_PROVIDER.OPENAI;
