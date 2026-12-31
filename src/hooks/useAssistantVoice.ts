@@ -44,12 +44,22 @@ interface WindowWithSpeech extends Window {
   webkitSpeechRecognition?: SpeechRecognitionCtor;
 }
 
+/** Frases naturales con las que el usuario indica que terminó la conversación de voz. */
+const STOP_VOICE_PATTERNS = [
+  /^(gracias[,!.\s]*)?(eso es todo|nada m[aá]s|ya est[aá]|listo gracias|hasta luego|adi[oó]s|chao|cerrar voz|detener voz|pausa|silencio)[.!?\s]*$/i,
+];
+
+const MAX_SILENT_RETRIES = 2;
+const RELISTEN_DELAY_MS = 380;
+
 export interface UseAssistantVoiceOptions {
   onTranscriptReady: (text: string) => void;
 }
 
 export interface UseAssistantVoiceResult {
   voiceSupported: boolean;
+  /** `true` cuando la conversación continua manos libres está activa (escucha → responde → vuelve a escuchar). */
+  continuousMode: boolean;
   isListening: boolean;
   isTranscribing: boolean;
   isSpeaking: boolean;
@@ -57,10 +67,14 @@ export interface UseAssistantVoiceResult {
   voiceError: string | null;
   speechOutputEnabled: boolean;
   setSpeechOutputEnabled: (enabled: boolean) => void;
-  toggleListening: () => void;
-  stopListening: () => void;
-  speakReply: (text: string) => void;
-  stopSpeaking: () => void;
+  /** Inicia o detiene el modo de conversación continua por voz. */
+  toggleContinuousVoice: () => void;
+  /** Detiene por completo el modo continuo, el micrófono y la voz de respuesta. */
+  stopAllVoice: () => void;
+  /** Interrumpe la respuesta hablada actual y vuelve a escuchar inmediatamente. */
+  interruptAndListen: () => void;
+  /** Lee la respuesta en voz alta y, si el modo continuo sigue activo, reabre el micrófono al terminar. */
+  handleAssistantReplyForVoice: (text: string) => void;
 }
 
 function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
@@ -79,14 +93,20 @@ function cleanTextForSpeech(markdown: string): string {
     .trim();
 }
 
+function isStopVoicePhrase(text: string): boolean {
+  const normalized = text.trim();
+  return STOP_VOICE_PATTERNS.some((rx) => rx.test(normalized));
+}
+
 /**
- * Voz bidireccional para Bunker Assistant estilo Siri:
- * - Dictado en vivo en español con Web Speech API (Chrome, Edge, Android y Safari/iPhone).
- * - Respaldo automático con MediaRecorder → `/api/ai/transcribe` en navegadores sin Web Speech API.
- * - Lectura en voz alta opcional (SpeechSynthesis en español).
+ * Voz continua bidireccional para Bunker Assistant (estilo ChatGPT Voice / Siri):
+ * - Activa conversación manos libres con 1 toque: escuchas → envía → responde hablando → vuelve a escuchar.
+ * - Soporta dictado en vivo (Web Speech API en Chrome/Edge/Android/iPhone) + respaldo MediaRecorder.
+ * - Se detiene limpiamente al tocar Detener, al cerrar, al escribir o tras silencio prolongado.
  */
 export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOptions): UseAssistantVoiceResult {
   const [voiceSupported, setVoiceSupported] = useState(false);
+  const [continuousMode, setContinuousMode] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -94,13 +114,22 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [speechOutputEnabled, setSpeechOutputEnabled] = useState(true);
 
+  const continuousModeRef = useRef(false);
+  const speechOutputEnabledRef = useRef(true);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const finalBufferRef = useRef("");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
+  const silentRetriesRef = useRef(0);
+  const hadFatalErrorRef = useRef(false);
+  const relistenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onTranscriptReadyRef = useRef(onTranscriptReady);
   onTranscriptReadyRef.current = onTranscriptReady;
+
+  useEffect(() => {
+    speechOutputEnabledRef.current = speechOutputEnabled;
+  }, [speechOutputEnabled]);
 
   useEffect(() => {
     const hasSpeechApi = Boolean(getSpeechRecognitionCtor());
@@ -109,6 +138,13 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
       Boolean(navigator.mediaDevices?.getUserMedia) &&
       typeof MediaRecorder !== "undefined";
     setVoiceSupported(hasSpeechApi || hasRecorder);
+  }, []);
+
+  const clearRelistenTimer = useCallback(() => {
+    if (relistenTimerRef.current) {
+      clearTimeout(relistenTimerRef.current);
+      relistenTimerRef.current = null;
+    }
   }, []);
 
   const stopSpeaking = useCallback(() => {
@@ -127,13 +163,15 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
     streamRef.current = null;
   }, []);
 
-  const stopListening = useCallback(() => {
+  const stopActiveCapture = useCallback(() => {
+    clearRelistenTimer();
     if (recognitionRef.current) {
       try {
-        recognitionRef.current.stop();
+        recognitionRef.current.abort();
       } catch {
         // Silencioso
       }
+      recognitionRef.current = null;
     }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       try {
@@ -142,11 +180,24 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
         releaseMediaStream();
       }
     }
-  }, [releaseMediaStream]);
+    setIsListening(false);
+    setInterimTranscript("");
+    finalBufferRef.current = "";
+  }, [clearRelistenTimer, releaseMediaStream]);
 
-  // Limpiar micrófono y síntesis al desmontar
+  const stopAllVoice = useCallback(() => {
+    continuousModeRef.current = false;
+    setContinuousMode(false);
+    silentRetriesRef.current = 0;
+    stopActiveCapture();
+    stopSpeaking();
+  }, [stopActiveCapture, stopSpeaking]);
+
+  // Limpiar recursos al desmontar
   useEffect(() => {
     return () => {
+      continuousModeRef.current = false;
+      clearRelistenTimer();
       try {
         recognitionRef.current?.abort();
       } catch {
@@ -162,7 +213,7 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
       releaseMediaStream();
       stopSpeaking();
     };
-  }, [releaseMediaStream, stopSpeaking]);
+  }, [clearRelistenTimer, releaseMediaStream, stopSpeaking]);
 
   const startRecorderFallback = useCallback(async () => {
     setVoiceError(null);
@@ -199,11 +250,15 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
           const json = await res.json().catch(() => ({}));
           if (!res.ok || !json.success || !json.text) {
             setVoiceError(json.error || "No se pudo transcribir el audio.");
+            continuousModeRef.current = false;
+            setContinuousMode(false);
           } else {
             onTranscriptReadyRef.current(json.text);
           }
         } catch {
           setVoiceError("Error de conexión al transcribir tu voz.");
+          continuousModeRef.current = false;
+          setContinuousMode(false);
         } finally {
           setIsTranscribing(false);
         }
@@ -213,15 +268,19 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
       setIsListening(true);
     } catch {
       releaseMediaStream();
+      continuousModeRef.current = false;
+      setContinuousMode(false);
       setVoiceError("No pudimos acceder al micrófono. Verifica el permiso del navegador.");
     }
   }, [releaseMediaStream]);
 
-  const startListening = useCallback(() => {
+  const startListeningOnce = useCallback(() => {
+    clearRelistenTimer();
     stopSpeaking();
     setVoiceError(null);
     setInterimTranscript("");
     finalBufferRef.current = "";
+    hadFatalErrorRef.current = false;
 
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
@@ -256,10 +315,21 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
 
       rec.onerror = (event) => {
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-          setVoiceError("Permiso de micrófono bloqueado. Actívalo en los ajustes del navegador para hablar con Bunker Assistant.");
+          hadFatalErrorRef.current = true;
+          continuousModeRef.current = false;
+          setContinuousMode(false);
+          setVoiceError(
+            "Permiso de micrófono bloqueado. Actívalo en los ajustes del navegador para hablar con Bunker Assistant."
+          );
         } else if (event.error === "no-speech") {
-          setVoiceError("No escuché voz. Toca el orbe e intenta de nuevo.");
+          // En modo continuo permitimos un par de pausas en silencio antes de pausar automáticamente.
+          if (!continuousModeRef.current) {
+            setVoiceError("No escuché voz. Toca el micrófono e intenta de nuevo.");
+          }
         } else if (event.error !== "aborted") {
+          hadFatalErrorRef.current = true;
+          continuousModeRef.current = false;
+          setContinuousMode(false);
           setVoiceError("No se pudo iniciar el reconocimiento de voz. Puedes escribir abajo.");
         }
       };
@@ -270,8 +340,32 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
         const transcript = finalBufferRef.current.trim();
         finalBufferRef.current = "";
         setInterimTranscript("");
+
         if (transcript) {
+          silentRetriesRef.current = 0;
+          if (isStopVoicePhrase(transcript)) {
+            continuousModeRef.current = false;
+            setContinuousMode(false);
+            return;
+          }
           onTranscriptReadyRef.current(transcript);
+          return;
+        }
+
+        // Si el usuario guardó silencio estando en modo continuo, reintentar suavemente antes de pausar.
+        if (continuousModeRef.current && !hadFatalErrorRef.current) {
+          if (silentRetriesRef.current < MAX_SILENT_RETRIES) {
+            silentRetriesRef.current += 1;
+            relistenTimerRef.current = setTimeout(() => {
+              if (continuousModeRef.current) {
+                startListeningOnce();
+              }
+            }, 300);
+          } else {
+            silentRetriesRef.current = 0;
+            continuousModeRef.current = false;
+            setContinuousMode(false);
+          }
         }
       };
 
@@ -281,27 +375,65 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
     } catch {
       void startRecorderFallback();
     }
-  }, [startRecorderFallback, stopSpeaking]);
+  }, [clearRelistenTimer, startRecorderFallback, stopSpeaking]);
 
-  const toggleListening = useCallback(() => {
-    if (isListening) {
-      stopListening();
-    } else if (!isTranscribing) {
-      startListening();
+  const scheduleNextListen = useCallback(() => {
+    clearRelistenTimer();
+    if (!continuousModeRef.current) return;
+    // Pequeña pausa de 380 ms tras hablar para que el micrófono no capture el eco final del altavoz.
+    relistenTimerRef.current = setTimeout(() => {
+      if (continuousModeRef.current) {
+        startListeningOnce();
+      }
+    }, RELISTEN_DELAY_MS);
+  }, [clearRelistenTimer, startListeningOnce]);
+
+  const toggleContinuousVoice = useCallback(() => {
+    // Si estamos grabando en fallback de MediaRecorder, tocar de nuevo envía la grabación.
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+      return;
     }
-  }, [isListening, isTranscribing, startListening, stopListening]);
 
-  const speakReply = useCallback(
+    if (continuousModeRef.current || isListening) {
+      stopAllVoice();
+      return;
+    }
+
+    if (isTranscribing) return;
+    continuousModeRef.current = true;
+    setContinuousMode(true);
+    silentRetriesRef.current = 0;
+    startListeningOnce();
+  }, [isListening, isTranscribing, startListeningOnce, stopAllVoice]);
+
+  const interruptAndListen = useCallback(() => {
+    if (!voiceSupported) return;
+    stopSpeaking();
+    continuousModeRef.current = true;
+    setContinuousMode(true);
+    silentRetriesRef.current = 0;
+    startListeningOnce();
+  }, [voiceSupported, stopSpeaking, startListeningOnce]);
+
+  const handleAssistantReplyForVoice = useCallback(
     (rawText: string) => {
-      if (!speechOutputEnabled) return;
-      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      if (!continuousModeRef.current) return;
+
+      const canSpeak =
+        speechOutputEnabledRef.current &&
+        typeof window !== "undefined" &&
+        "speechSynthesis" in window;
       const clean = cleanTextForSpeech(rawText);
-      if (!clean) return;
+
+      if (!canSpeak || !clean) {
+        scheduleNextListen();
+        return;
+      }
 
       try {
         window.speechSynthesis.cancel();
-        // Limitar lectura hablada a un resumen ágil si la respuesta es muy larga
-        const spoken = clean.length > 420 ? `${clean.slice(0, 420)}…` : clean;
+        const spoken = clean.length > 480 ? `${clean.slice(0, 480)}…` : clean;
         const utterance = new SpeechSynthesisUtterance(spoken);
         utterance.lang = "es-CO";
         utterance.rate = 1.04;
@@ -313,19 +445,27 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
         if (spanishVoice) utterance.voice = spanishVoice;
 
         utterance.onstart = () => setIsSpeaking(true);
-        utterance.onend = () => setIsSpeaking(false);
-        utterance.onerror = () => setIsSpeaking(false);
+        utterance.onend = () => {
+          setIsSpeaking(false);
+          scheduleNextListen();
+        };
+        utterance.onerror = () => {
+          setIsSpeaking(false);
+          scheduleNextListen();
+        };
 
         window.speechSynthesis.speak(utterance);
       } catch {
         setIsSpeaking(false);
+        scheduleNextListen();
       }
     },
-    [speechOutputEnabled]
+    [scheduleNextListen]
   );
 
   return {
     voiceSupported,
+    continuousMode,
     isListening,
     isTranscribing,
     isSpeaking,
@@ -333,9 +473,9 @@ export function useAssistantVoice({ onTranscriptReady }: UseAssistantVoiceOption
     voiceError,
     speechOutputEnabled,
     setSpeechOutputEnabled,
-    toggleListening,
-    stopListening,
-    speakReply,
-    stopSpeaking,
+    toggleContinuousVoice,
+    stopAllVoice,
+    interruptAndListen,
+    handleAssistantReplyForVoice,
   };
 }

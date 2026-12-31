@@ -94,7 +94,6 @@ export default function AiAssistantModal({
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const lastSpokenMessageIdRef = useRef<string | null>(null);
-  const triggeredByVoiceRef = useRef(false);
 
   const effectiveClientId = user?.isClientUser ? user.clientId : activeClientId;
   const effectiveBrandName = user?.isClientUser ? user.clientName || "Mi Empresa" : activeClientName;
@@ -115,32 +114,35 @@ export default function AiAssistantModal({
 
   const handleVoiceTranscript = useCallback(
     (spokenText: string) => {
-      triggeredByVoiceRef.current = true;
       void sendMessage(spokenText);
     },
     [sendMessage]
   );
 
   const voice = useAssistantVoice({ onTranscriptReady: handleVoiceTranscript });
-  const { stopListening, stopSpeaking, speakReply, speechOutputEnabled } = voice;
+  const { stopAllVoice, handleAssistantReplyForVoice, speechOutputEnabled } = voice;
 
+  // En modo voz continuo: lee la respuesta y al terminar reabre el micrófono automáticamente
   useEffect(() => {
     if (!isOpen || messages.length === 0) return;
     const latest = messages[messages.length - 1];
     if (latest.role !== "assistant" || latest.id === lastSpokenMessageIdRef.current) return;
     lastSpokenMessageIdRef.current = latest.id;
-    if (triggeredByVoiceRef.current && speechOutputEnabled) {
-      speakReply(latest.content);
+    handleAssistantReplyForVoice(latest.content);
+  }, [isOpen, messages, handleAssistantReplyForVoice]);
+
+  // Si falla una petición en modo continuo (ej. error de red), pausar el modo continuo para no ciclar
+  useEffect(() => {
+    if (error && voice.continuousMode) {
+      stopAllVoice();
     }
-    triggeredByVoiceRef.current = false;
-  }, [isOpen, messages, speakReply, speechOutputEnabled]);
+  }, [error, voice.continuousMode, stopAllVoice]);
 
   useEffect(() => {
     if (!isOpen) {
-      stopListening();
-      stopSpeaking();
+      stopAllVoice();
     }
-  }, [isOpen, stopListening, stopSpeaking]);
+  }, [isOpen, stopAllVoice]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -166,32 +168,35 @@ export default function AiAssistantModal({
     : "idle";
 
   const subtitle = voice.isListening
-    ? "Escuchando…"
+    ? voice.continuousMode
+      ? "Conversación en vivo · Escuchando…"
+      : "Escuchando…"
     : voice.isTranscribing
     ? "Transcribiendo…"
     : sending
     ? "Procesando…"
     : voice.isSpeaking
-    ? "Hablando…"
+    ? "Respondiendo… (toca el orbe para hablar)"
+    : voice.continuousMode
+    ? "Conversación en vivo activa"
     : effectiveBrandName || "Asistente CRM";
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const text = draft.trim();
     if (!text || sending) return;
-    stopSpeaking();
-    triggeredByVoiceRef.current = false;
+    stopAllVoice();
     setDraft("");
     await sendMessage(text);
   };
 
   const handleOrbClick = () => {
     if (voice.isSpeaking) {
-      stopSpeaking();
+      voice.interruptAndListen();
       return;
     }
     if (voice.voiceSupported) {
-      voice.toggleListening();
+      voice.toggleContinuousVoice();
     } else {
       inputRef.current?.focus();
     }
@@ -233,7 +238,11 @@ export default function AiAssistantModal({
           <button
             type="button"
             onClick={() => {
-              if (speechOutputEnabled) stopSpeaking();
+              if (speechOutputEnabled && voice.isSpeaking) {
+                if (typeof window !== "undefined" && "speechSynthesis" in window) {
+                  window.speechSynthesis.cancel();
+                }
+              }
               voice.setSpeechOutputEnabled(!speechOutputEnabled);
             }}
             title={speechOutputEnabled ? "Silenciar voz" : "Activar voz"}
@@ -247,7 +256,7 @@ export default function AiAssistantModal({
             <button
               type="button"
               onClick={() => {
-                stopSpeaking();
+                stopAllVoice();
                 resetChat();
               }}
               disabled={sending}
@@ -269,6 +278,32 @@ export default function AiAssistantModal({
           </button>
         </div>
       </div>
+
+      {/* Indicador de conversación continua en vivo (estilo ChatGPT Voice) */}
+      {voice.continuousMode && (
+        <div className="px-3.5 py-1.5 bg-emerald-50 dark:bg-emerald-500/15 border-b border-emerald-200/80 dark:border-emerald-400/25 flex items-center justify-between gap-2 text-[11px]">
+          <span className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-200 truncate">
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600" />
+            </span>
+            <span>
+              {voice.isSpeaking
+                ? "Respondiendo… al terminar vuelvo a escuchar"
+                : voice.isListening
+                ? "Escuchando en vivo…"
+                : "Conversación continua activa"}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={stopAllVoice}
+            className="px-2 py-0.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-[10px] font-bold shrink-0 cursor-pointer transition-colors"
+          >
+            Detener
+          </button>
+        </div>
+      )}
 
       {/* Cuerpo compacto: crece solo lo necesario (sin huecos vacíos gigantes) */}
       <div className="px-3.5 py-3 overflow-y-auto max-h-[340px] space-y-2.5">
@@ -300,7 +335,7 @@ export default function AiAssistantModal({
                   type="button"
                   disabled={sending}
                   onClick={() => {
-                    triggeredByVoiceRef.current = false;
+                    stopAllVoice();
                     void sendMessage(item.prompt);
                   }}
                   className="px-3 py-1.5 rounded-full bg-[#F2F4F7] dark:bg-white/10 hover:bg-[#073B2E] hover:text-white dark:hover:bg-emerald-500/30 text-[#101828] dark:text-emerald-50 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
@@ -367,17 +402,17 @@ export default function AiAssistantModal({
         {voice.voiceSupported && (
           <button
             type="button"
-            onClick={voice.toggleListening}
-            disabled={sending || voice.isTranscribing}
-            aria-label={voice.isListening ? "Detener y enviar voz" : "Hablar"}
-            title={voice.isListening ? "Detener y enviar" : "Hablar"}
+            onClick={voice.toggleContinuousVoice}
+            disabled={voice.isTranscribing}
+            aria-label={voice.continuousMode ? "Finalizar conversación por voz" : "Iniciar conversación por voz"}
+            title={voice.continuousMode ? "Detener conversación por voz" : "Conversación continua por voz"}
             className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer disabled:opacity-45 ${
-              voice.isListening
+              voice.continuousMode || voice.isListening
                 ? "bg-rose-500 hover:bg-rose-600 text-white shadow-[0_0_16px_rgba(244,63,94,0.55)] animate-pulse"
                 : "bg-gradient-to-br from-[#073B2E] via-emerald-600 to-amber-500 text-white shadow-xs hover:brightness-110"
             }`}
           >
-            {voice.isListening ? (
+            {voice.continuousMode || voice.isListening ? (
               <Square className="w-3.5 h-3.5 fill-current" />
             ) : (
               <Mic className="w-4 h-4" />
@@ -389,9 +424,18 @@ export default function AiAssistantModal({
           ref={inputRef}
           type="text"
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            if (voice.continuousMode) stopAllVoice();
+            setDraft(e.target.value);
+          }}
           disabled={sending}
-          placeholder={voice.isListening ? "Escuchando…" : "Habla o escribe…"}
+          placeholder={
+            voice.continuousMode
+              ? voice.isListening
+                ? "Escuchando… habla libremente"
+                : "Conversación en vivo activa…"
+              : "Habla o escribe…"
+          }
           className="flex-1 min-w-0 bg-white dark:bg-white/[0.08] border border-[#E2E5EB] dark:border-white/15 rounded-full px-3.5 py-2 text-xs text-[#101828] dark:text-white placeholder:text-[#8C929D] dark:placeholder:text-emerald-100/45 focus:outline-hidden focus:border-[#073B2E] dark:focus:border-emerald-400"
         />
 
