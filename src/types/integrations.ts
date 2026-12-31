@@ -33,6 +33,8 @@ export interface TwilioConnectionTestResult {
   smsReady: boolean;
   voiceReady: boolean;
   webhooks: TwilioWebhookUrls;
+  /** Avisos no bloqueantes detectados en Twilio (p. ej. Geo Permissions o campaña A2P 10DLC). */
+  warnings?: string[];
   error: string | null;
 }
 

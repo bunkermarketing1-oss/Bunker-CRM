@@ -214,6 +214,19 @@ export function TwilioEnvStatusCard({ name, description, status }: TwilioEnvStat
               </div>
             )}
           </div>
+          {testResult.warnings && testResult.warnings.length > 0 && (
+            <div className="mt-2 pt-2 border-t border-emerald-200/70 space-y-1.5">
+              {testResult.warnings.map((w, idx) => (
+                <div
+                  key={idx}
+                  className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-2"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                  <span>{w}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -347,7 +360,7 @@ export function TwilioEnvStatusCard({ name, description, status }: TwilioEnvStat
               <input
                 type="tel"
                 required
-                placeholder="+57 300 123 4567 o +52 55 1234 5678"
+                placeholder="+1 469 123 4567 o +57 300 123 4567"
                 value={testPhone}
                 onChange={(e) => setTestPhone(e.target.value)}
                 className="flex-1 bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs tabular-nums text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"

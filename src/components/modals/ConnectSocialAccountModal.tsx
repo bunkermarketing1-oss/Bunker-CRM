@@ -479,8 +479,8 @@ export function ConnectSocialAccountModal({
         )}
 
         {/* Barra de Plataformas Unificada y Limpia */}
-        <div className="px-6 pt-3 pb-3 border-b border-slate-100 bg-white flex items-center justify-between gap-3">
-          <div className="inline-flex p-1 bg-slate-100/90 rounded-2xl">
+        <div className="px-4 sm:px-6 pt-3 pb-3 border-b border-slate-100 bg-white flex items-center justify-between gap-3 overflow-x-auto scrollbar-none">
+          <div className="inline-flex p-1 bg-slate-100/90 rounded-2xl shrink-0">
             <button
               onClick={() => setActiveTab("meta")}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === "meta"
@@ -909,7 +909,7 @@ export function ConnectSocialAccountModal({
                       ¿No encuentras una página o cuenta publicitaria?
                     </span>
                     <a
-                      href="/api/integrations/meta/connect"
+                      href={getMetaConnectUrl(true)}
                       className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-semibold hover:underline transition-colors"
                     >
                       <Plus className="w-3 h-3" />

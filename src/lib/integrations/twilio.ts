@@ -169,6 +169,89 @@ export async function provisionTwilioVoiceCredentials(
   }
 }
 
+const GEO_DIAGNOSTIC_COUNTRIES: Array<{ iso: string; label: string }> = [
+  { iso: "US", label: "Estados Unidos (+1)" },
+  { iso: "CO", label: "Colombia (+57)" },
+  { iso: "MX", label: "México (+52)" },
+];
+
+/** Consulta permisos internacionales de voz y estado de campañas A2P 10DLC en Twilio (no bloqueante). */
+async function diagnoseTwilioAccountHealth(authHeader: string): Promise<string[]> {
+  const warnings: string[] = [];
+
+  const geoResults = await Promise.allSettled(
+    GEO_DIAGNOSTIC_COUNTRIES.map(async (c) => {
+      const res = await fetch(`https://voice.twilio.com/v1/DialingPermissions/Countries/${c.iso}`, {
+        method: "GET",
+        headers: { Authorization: authHeader, Accept: "application/json" },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) return null;
+      const body = (await res.json().catch(() => ({}))) as { low_risk_numbers_enabled?: boolean };
+      return body.low_risk_numbers_enabled === false ? c.label : null;
+    })
+  );
+
+  const disabledCountries = geoResults
+    .map((r) => (r.status === "fulfilled" ? r.value : null))
+    .filter((label): label is string => Boolean(label));
+
+  if (disabledCountries.length > 0) {
+    warnings.push(
+      `Llamadas desactivadas en Twilio para ${disabledCountries.join(" y ")}. Actívalas en Twilio Console → Voice → Settings → Geo Permissions.`
+    );
+  }
+
+  try {
+    const svcRes = await fetch("https://messaging.twilio.com/v1/Services?PageSize=5", {
+      method: "GET",
+      headers: { Authorization: authHeader, Accept: "application/json" },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (svcRes.ok) {
+      const svcData = (await svcRes.json().catch(() => ({}))) as {
+        services?: Array<{ sid: string; friendly_name?: string }>;
+      };
+      const firstSvc = svcData.services?.[0];
+      if (firstSvc?.sid) {
+        const a2pRes = await fetch(
+          `https://messaging.twilio.com/v1/Services/${firstSvc.sid}/Compliance/Usa2p?PageSize=5`,
+          {
+            method: "GET",
+            headers: { Authorization: authHeader, Accept: "application/json" },
+            signal: AbortSignal.timeout(4000),
+          }
+        );
+        if (a2pRes.ok) {
+          const a2pData = (await a2pRes.json().catch(() => ({}))) as {
+            compliance?: Array<{
+              campaign_status?: string;
+              errors?: Array<{ error_code?: number; description?: string }>;
+            }>;
+          };
+          const latest = a2pData.compliance?.[0];
+          const st = latest?.campaign_status?.toUpperCase();
+          if (st === "FAILED") {
+            const firstErr = latest?.errors?.[0];
+            const code = firstErr?.error_code;
+            warnings.push(
+              code === 30913
+                ? "Campaña A2P 10DLC de SMS rechazada (código 30913). Reenvíala en Twilio usando /sms-consent (ya trae las dos casillas separadas)."
+                : `Campaña A2P 10DLC de SMS rechazada en Twilio${code ? ` (#${code})` : ""}. Revisa Messaging → Regulatory Compliance → A2P 10DLC.`
+            );
+          } else if (st === "PENDING" || st === "IN_PROGRESS") {
+            warnings.push("Campaña A2P 10DLC de SMS en revisión por los operadores de EE. UU. Los SMS a +1 pueden fallar hasta que quede VERIFIED.");
+          }
+        }
+      }
+    }
+  } catch {
+    // Diagnóstico complementario: no bloquea el test de conexión.
+  }
+
+  return warnings;
+}
+
 /**
  * Verifica las credenciales de Twilio llamando a la API REST oficial de Twilio
  * (GET /2010-04-01/Accounts/{AccountSid}.json).
@@ -284,6 +367,7 @@ export async function testTwilioConnection(
 
     const isAccountActive = data.status === "active";
     const smsReady = Boolean(isAccountActive && fromPhone);
+    const warnings = isAccountActive ? await diagnoseTwilioAccountHealth(authHeader) : [];
 
     return {
       connected: true,
@@ -297,6 +381,7 @@ export async function testTwilioConnection(
       smsReady,
       voiceReady: smsReady && voiceReady,
       webhooks,
+      warnings,
       error: null,
     };
   } catch (err) {
