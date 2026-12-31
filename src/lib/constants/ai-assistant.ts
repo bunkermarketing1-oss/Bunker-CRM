@@ -20,7 +20,7 @@ export type AiProvider = ValueOf<typeof AI_PROVIDER>;
 export const DEFAULT_AI_MODEL = "gpt-4.1-mini";
 
 /** Modelo de Google Gemini por defecto cuando se configura `GEMINI_API_KEY`. */
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 /** Chat Completions de OpenAI: https://platform.openai.com/docs/api-reference/chat/create */
 export const OPENAI_CHAT_COMPLETIONS_URL = "https://api.openai.com/v1/chat/completions";

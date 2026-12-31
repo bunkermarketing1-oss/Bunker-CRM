@@ -32,6 +32,8 @@ export interface AiToolCall {
   id: string;
   name: string;
   args: Record<string, unknown>;
+  /** Firma obligatoria en modelos Gemini 3.x que debe reenviarse en el turno siguiente tras functionCall. */
+  thoughtSignature?: string;
 }
 
 export type AiAgentTurn =
@@ -96,6 +98,7 @@ function toGeminiSchema(schema: AiToolPropertySchema): Record<string, unknown> {
 
 interface GeminiFunctionCallPart {
   text?: string;
+  thoughtSignature?: string;
   functionCall?: {
     id?: string;
     name?: string;
@@ -123,12 +126,20 @@ async function runGeminiToolTurn(input: RunToolTurnInput): Promise<RunToolTurnRe
       const parts: Array<Record<string, unknown>> = [];
       if (turn.text) parts.push({ text: turn.text });
       for (const call of turn.calls) {
-        parts.push({ functionCall: { name: call.name, args: call.args } });
+        parts.push({
+          functionCall: {
+            ...(call.id ? { id: call.id } : {}),
+            name: call.name,
+            args: call.args,
+          },
+          ...(call.thoughtSignature ? { thoughtSignature: call.thoughtSignature } : {}),
+        });
       }
       contents.push({ role: "model", parts });
     } else if (turn.role === "tool_result") {
       const responsePart = {
         functionResponse: {
+          ...(turn.callId ? { id: turn.callId } : {}),
           name: turn.name,
           response:
             typeof turn.result === "object" && turn.result !== null && !Array.isArray(turn.result)
@@ -164,10 +175,12 @@ async function runGeminiToolTurn(input: RunToolTurnInput): Promise<RunToolTurnRe
 
   const generationConfig: {
     maxOutputTokens: number;
-    thinkingConfig?: { thinkingBudget: number };
+    thinkingConfig?: { thinkingBudget?: number; thinkingLevel?: string };
   } = { maxOutputTokens: input.maxOutputTokens };
 
-  if (/^gemini-2\.5-flash/i.test(input.model)) {
+  if (/^gemini-3/i.test(input.model)) {
+    generationConfig.thinkingConfig = { thinkingLevel: "minimal" };
+  } else if (/^gemini-2\.5-flash/i.test(input.model)) {
     generationConfig.thinkingConfig = { thinkingBudget: 0 };
   }
 
@@ -202,6 +215,7 @@ async function runGeminiToolTurn(input: RunToolTurnInput): Promise<RunToolTurnRe
           id: part.functionCall.id || `gemini_call_${Date.now()}_${i}`,
           name: part.functionCall.name,
           args: part.functionCall.args ?? {},
+          ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
         });
       }
     }

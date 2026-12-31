@@ -8,6 +8,27 @@ function isGeminiApiKey(key: string): boolean {
   return key.startsWith("AIza") || key.startsWith("AQ.");
 }
 
+/**
+ * Google retiró los modelos Gemini 2.0/2.5 para proyectos nuevos (devuelven HTTP 404).
+ * Si en Dokploy quedó configurado uno de esos nombres anteriores, se actualiza automáticamente
+ * al modelo activo por defecto (`gemini-3.5-flash-lite`) para evitar fallos en producción.
+ */
+const DEPRECATED_GEMINI_MODELS = new Set([
+  "gemini-2.0-flash",
+  "gemini-2.0-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+]);
+
+function normalizeGeminiModel(raw?: string): string {
+  const candidate = raw?.trim();
+  if (!candidate) return DEFAULT_GEMINI_MODEL;
+  if (DEPRECATED_GEMINI_MODELS.has(candidate.toLowerCase())) {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return candidate;
+}
+
 import {
   AI_PROVIDER,
   DEFAULT_AI_MODEL,
@@ -37,7 +58,9 @@ export function getAiConfig(): AiConfig {
     return {
       apiKey: aiKey,
       provider: isGemini ? AI_PROVIDER.GEMINI : AI_PROVIDER.OPENAI,
-      model: explicitModel || (isGemini ? geminiModel || DEFAULT_GEMINI_MODEL : DEFAULT_AI_MODEL),
+      model: isGemini
+        ? normalizeGeminiModel(explicitModel || geminiModel)
+        : explicitModel || DEFAULT_AI_MODEL,
     };
   }
 
@@ -53,14 +76,17 @@ export function getAiConfig(): AiConfig {
     return {
       apiKey: geminiKey,
       provider: AI_PROVIDER.GEMINI,
-      model: explicitModel || geminiModel || DEFAULT_GEMINI_MODEL,
+      model: normalizeGeminiModel(explicitModel || geminiModel),
     };
   }
 
   return {
     apiKey: null,
     provider: explicitProvider === AI_PROVIDER.GEMINI ? AI_PROVIDER.GEMINI : AI_PROVIDER.OPENAI,
-    model: explicitModel || (explicitProvider === AI_PROVIDER.GEMINI ? geminiModel || DEFAULT_GEMINI_MODEL : DEFAULT_AI_MODEL),
+    model:
+      explicitProvider === AI_PROVIDER.GEMINI
+        ? normalizeGeminiModel(explicitModel || geminiModel)
+        : explicitModel || DEFAULT_AI_MODEL,
   };
 }
 
@@ -129,12 +155,13 @@ async function createGeminiCompletion(input: ChatCompletionInput): Promise<ChatC
 
   const generationConfig: {
     maxOutputTokens: number;
-    thinkingConfig?: { thinkingBudget: number };
+    thinkingConfig?: { thinkingBudget?: number; thinkingLevel?: string };
   } = { maxOutputTokens: input.maxOutputTokens };
 
-  // gemini-2.5-flash consume su propio cupo de maxOutputTokens en pensamiento si no se desactiva,
-  // lo que puede devolver respuestas vacías o agotar el timeout de 8 s de los webhooks.
-  if (/^gemini-2\.5-flash/i.test(input.model)) {
+  // Minimiza el pensamiento interno en respuestas cortas de webhook (8 s máx.) para evitar respuestas vacías o lentas.
+  if (/^gemini-3/i.test(input.model)) {
+    generationConfig.thinkingConfig = { thinkingLevel: "minimal" };
+  } else if (/^gemini-2\.5-flash/i.test(input.model)) {
     generationConfig.thinkingConfig = { thinkingBudget: 0 };
   }
 
