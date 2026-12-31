@@ -25,7 +25,7 @@ export interface PwaInstallGuideModalProps {
   isOpen: boolean;
   onClose: () => void;
   platform: PwaPlatform;
-  isIosNonSafari: boolean;
+  isIosInAppBrowser: boolean;
   canPromptNative: boolean;
   onPromptNativeInstall: () => Promise<"accepted" | "dismissed" | "unavailable">;
 }
@@ -40,7 +40,7 @@ export function PwaInstallGuideModal({
   isOpen,
   onClose,
   platform,
-  isIosNonSafari,
+  isIosInAppBrowser,
   canPromptNative,
   onPromptNativeInstall,
 }: PwaInstallGuideModalProps) {
@@ -156,7 +156,7 @@ export function PwaInstallGuideModal({
                   : "text-[#667085] dark:text-[#94A3B8] hover:text-[#101828] dark:hover:text-white"
               }`}
             >
-              iPhone / iPad (Safari)
+              iPhone / iPad (iOS)
             </button>
           </div>
         </div>
@@ -207,10 +207,10 @@ export function PwaInstallGuideModal({
             </div>
           ) : (
             <div className="space-y-3.5">
-              {isIosNonSafari && (
+              {isIosInAppBrowser && (
                 <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-200 space-y-2">
                   <p className="font-semibold">
-                    Parece que abriste esto fuera de Safari. En iPhone debes abrir el enlace en Safari para instalar la app.
+                    Parece que abriste esto desde el navegador interno de una red social o chat. Ábrelo en Safari o Google Chrome en tu iPhone para instalar la app.
                   </p>
                   <button
                     type="button"
@@ -218,7 +218,7 @@ export function PwaInstallGuideModal({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#121417] font-bold text-[11px] transition-colors cursor-pointer"
                   >
                     {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedUrl ? "Enlace copiado" : "Copiar enlace para pegar en Safari"}</span>
+                    <span>{copiedUrl ? "Enlace copiado" : "Copiar enlace para abrir en Safari o Chrome"}</span>
                   </button>
                 </div>
               )}
@@ -227,14 +227,14 @@ export function PwaInstallGuideModal({
                 <StepRow
                   step={1}
                   icon={<Compass className="w-4 h-4 text-[#073B2E] dark:text-emerald-400" />}
-                  title="Abre el enlace en Safari"
-                  description={`Ingresa a ${currentUrl.replace(/^https?:\/\//, "")} usando Safari (el navegador de Apple).`}
+                  title="Abre el enlace en Safari o Google Chrome"
+                  description={`Ingresa a ${currentUrl.replace(/^https?:\/\//, "")} desde Safari o Chrome en tu iPhone/iPad.`}
                 />
                 <StepRow
                   step={2}
                   icon={<Share className="w-4 h-4 text-[#073B2E] dark:text-emerald-400" />}
-                  title="Toca el botón Compartir"
-                  description="Es el ícono de un cuadrado con flecha hacia arriba en la barra inferior de Safari."
+                  title="Toca el botón Compartir (↑)"
+                  description="En Safari está en la barra inferior; en Google Chrome está arriba a la derecha junto a la dirección web."
                 />
                 <StepRow
                   step={3}

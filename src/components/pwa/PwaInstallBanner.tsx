@@ -38,7 +38,7 @@ export function PwaInstallBanner({
     canPromptNative
       ? "Instálala en tu celular en 1 toque, sin tienda."
       : platform === PWA_PLATFORM.IOS
-      ? "Agrégala a tu iPhone en 3 pasos desde Safari."
+      ? "Agrégala a tu iPhone en 3 pasos desde Safari o Chrome."
       : "Descárgala en Android o iPhone en segundos.";
 
   const handlePrimaryClick = async () => {
@@ -142,7 +142,7 @@ export function LoginPwaInstallCard() {
         isOpen={guideOpen}
         onClose={() => setGuideOpen(false)}
         platform={pwa.platform}
-        isIosNonSafari={pwa.isIosNonSafari}
+        isIosInAppBrowser={pwa.isIosInAppBrowser}
         canPromptNative={pwa.canPromptNative}
         onPromptNativeInstall={pwa.promptNativeInstall}
       />

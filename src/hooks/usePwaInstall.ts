@@ -24,8 +24,8 @@ export interface UsePwaInstallResult {
   /** `true` si la app ya está abierta como PWA instalada (pantalla completa). */
   isStandalone: boolean;
   platform: PwaPlatform;
-  /** `true` si el usuario está en iPhone/iPad pero dentro de Chrome, WhatsApp, Instagram, etc. (no Safari). */
-  isIosNonSafari: boolean;
+  /** `true` si el usuario abrió el enlace dentro de un visor interno (WhatsApp, Instagram, Facebook) donde iOS no permite instalar. */
+  isIosInAppBrowser: boolean;
   /** `true` si el navegador (Android Chrome/Edge o escritorio) permite instalar en 1 toque. */
   canPromptNative: boolean;
   /** `true` si el usuario cerró el aviso flotante en los últimos 7 días. */
@@ -38,9 +38,9 @@ export interface UsePwaInstallResult {
   promptNativeInstall: () => Promise<"accepted" | "dismissed" | "unavailable">;
 }
 
-function detectPlatform(): { platform: PwaPlatform; isIosNonSafari: boolean } {
+function detectPlatform(): { platform: PwaPlatform; isIosInAppBrowser: boolean } {
   if (typeof navigator === "undefined") {
-    return { platform: PWA_PLATFORM.DESKTOP, isIosNonSafari: false };
+    return { platform: PWA_PLATFORM.DESKTOP, isIosInAppBrowser: false };
   }
 
   const ua = navigator.userAgent || "";
@@ -49,16 +49,17 @@ function detectPlatform(): { platform: PwaPlatform; isIosNonSafari: boolean } {
   const isIos = /iPhone|iPad|iPod/i.test(ua) || isIpadOsDesktopUa;
 
   if (isIos) {
-    // En iOS solo Safari permite "Agregar a pantalla de inicio"; Chrome/Firefox/Edge/in-app browsers no.
-    const isNonSafari = /CriOS|FxiOS|EdgiOS|OPiOS|FBAN|FBAV|Instagram|WhatsApp|Line\//i.test(ua);
-    return { platform: PWA_PLATFORM.IOS, isIosNonSafari: isNonSafari };
+    // En iOS 16.4+ tanto Safari como Chrome/Edge permiten "Agregar a pantalla de inicio".
+    // Solo bloquean la instalación los visores internos de apps (WhatsApp, Instagram, Facebook, TikTok).
+    const isInApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|TikTok|BytedanceWebview/i.test(ua);
+    return { platform: PWA_PLATFORM.IOS, isIosInAppBrowser: isInApp };
   }
 
   if (/Android/i.test(ua)) {
-    return { platform: PWA_PLATFORM.ANDROID, isIosNonSafari: false };
+    return { platform: PWA_PLATFORM.ANDROID, isIosInAppBrowser: false };
   }
 
-  return { platform: PWA_PLATFORM.DESKTOP, isIosNonSafari: false };
+  return { platform: PWA_PLATFORM.DESKTOP, isIosInAppBrowser: false };
 }
 
 function checkIsStandalone(): boolean {
@@ -92,7 +93,7 @@ export function usePwaInstall(): UsePwaInstallResult {
   const [ready, setReady] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
   const [platform, setPlatform] = useState<PwaPlatform>(PWA_PLATFORM.DESKTOP);
-  const [isIosNonSafari, setIsIosNonSafari] = useState(false);
+  const [isIosInAppBrowser, setIsIosInAppBrowser] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isDismissed, setIsDismissed] = useState(false);
   const [justInstalled, setJustInstalled] = useState(false);
@@ -100,7 +101,7 @@ export function usePwaInstall(): UsePwaInstallResult {
   useEffect(() => {
     const detected = detectPlatform();
     setPlatform(detected.platform);
-    setIsIosNonSafari(detected.isIosNonSafari);
+    setIsIosInAppBrowser(detected.isIosInAppBrowser);
     setIsStandalone(checkIsStandalone());
     setIsDismissed(checkIsDismissed());
     setReady(true);
@@ -158,7 +159,7 @@ export function usePwaInstall(): UsePwaInstallResult {
     ready,
     isStandalone,
     platform,
-    isIosNonSafari,
+    isIosInAppBrowser,
     canPromptNative,
     isDismissed,
     shouldShowBanner,

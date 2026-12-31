@@ -126,7 +126,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         isOpen={isInstallGuideOpen}
         onClose={closeInstallGuide}
         platform={pwa.platform}
-        isIosNonSafari={pwa.isIosNonSafari}
+        isIosInAppBrowser={pwa.isIosInAppBrowser}
         canPromptNative={pwa.canPromptNative}
         onPromptNativeInstall={pwa.promptNativeInstall}
       />
