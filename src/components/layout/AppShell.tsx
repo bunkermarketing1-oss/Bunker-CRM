@@ -8,8 +8,11 @@ import MobileMoreSheet from "./MobileMoreSheet";
 import CommandPalette from "./CommandPalette";
 import { OWNER_ONLY_ROUTES, navigationFor } from "./navigation";
 import AiAssistantModal from "@/components/modals/AiAssistantModal";
+import { PwaInstallBanner } from "@/components/pwa/PwaInstallBanner";
+import { PwaInstallGuideModal } from "@/components/pwa/PwaInstallGuideModal";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { usePathname, useRouter } from "next/navigation";
 import { ROUTES } from "@/lib/constants/routes";
 
@@ -17,10 +20,12 @@ import { ROUTES } from "@/lib/constants/routes";
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { language } = useLanguage();
+  const pwa = usePwaInstall();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+  const [isInstallGuideOpen, setIsInstallGuideOpen] = useState(false);
   const isClient = Boolean(user?.isClientUser);
   const pathname = usePathname();
   const router = useRouter();
@@ -41,6 +46,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const toggleMore = useCallback(() => setIsMoreOpen((open) => !open), []);
   const closeSearch = useCallback(() => setIsSearchOpen(false), []);
   const openAiModal = useCallback(() => setIsAiModalOpen(true), []);
+  const openInstallGuide = useCallback(() => setIsInstallGuideOpen(true), []);
+  const closeInstallGuide = useCallback(() => setIsInstallGuideOpen(false), []);
+  const installGuideHandler = pwa.ready && !pwa.isStandalone ? openInstallGuide : undefined;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -55,7 +63,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex">
-      <Sidebar isOpen={isMenuOpen} onClose={closeMenu} onOpenAiModal={openAiModal} />
+      <Sidebar
+        isOpen={isMenuOpen}
+        onClose={closeMenu}
+        onOpenAiModal={openAiModal}
+        onOpenInstallGuide={installGuideHandler}
+      />
 
       <div className="flex-1 min-w-0 lg:ml-64 flex flex-col min-h-screen">
         <Topbar onOpenMenu={toggleMore} onOpenSearch={() => setIsSearchOpen(true)} />
@@ -68,7 +81,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         >
           {isSellerOnOwnerRoute ? null : children}
         </main>
-        <MobileMoreSheet isOpen={isMoreOpen} onClose={closeMore} onOpenAiModal={isClient ? undefined : openAiModal} />
+        <PwaInstallBanner
+          visible={pwa.shouldShowBanner && !isMoreOpen && !isInstallGuideOpen}
+          platform={pwa.platform}
+          canPromptNative={pwa.canPromptNative}
+          hideOnMobile={isInboxRoute}
+          onDismiss={pwa.dismiss}
+          onOpenGuide={openInstallGuide}
+          onPromptNativeInstall={pwa.promptNativeInstall}
+        />
+        <MobileMoreSheet
+          isOpen={isMoreOpen}
+          onClose={closeMore}
+          onOpenAiModal={isClient ? undefined : openAiModal}
+          onOpenInstallGuide={installGuideHandler}
+        />
         <MobileBottomNav isMoreOpen={isMoreOpen} onToggleMore={toggleMore} />
       </div>
 
@@ -80,6 +107,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         onOpenAiModal={isClient ? undefined : openAiModal}
       />
       <AiAssistantModal isOpen={isAiModalOpen} onClose={() => setIsAiModalOpen(false)} />
+      <PwaInstallGuideModal
+        isOpen={isInstallGuideOpen}
+        onClose={closeInstallGuide}
+        platform={pwa.platform}
+        isIosNonSafari={pwa.isIosNonSafari}
+        canPromptNative={pwa.canPromptNative}
+        onPromptNativeInstall={pwa.promptNativeInstall}
+      />
     </div>
   );
 }

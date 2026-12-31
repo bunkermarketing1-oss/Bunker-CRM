@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Check, ChevronDown, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, Smartphone, Sparkles, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useClientOptions } from "@/hooks/useClientOptions";
@@ -16,6 +16,7 @@ interface MobileMoreSheetProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenAiModal?: () => void;
+  onOpenInstallGuide?: () => void;
 }
 
 // Rutas ya presentes en la barra inferior fija: no se repiten dentro de la caja "Más".
@@ -62,7 +63,12 @@ const FILTRABLE_ROUTES = new Set<string>([
  * Caja flotante móvil con botones en cuadrícula al pulsar "Más" (estilo app móvil),
  * respetando los permisos de cada rol y la marca activa (`?clientId=`).
  */
-export default function MobileMoreSheet({ isOpen, onClose, onOpenAiModal }: MobileMoreSheetProps) {
+export default function MobileMoreSheet({
+  isOpen,
+  onClose,
+  onOpenAiModal,
+  onOpenInstallGuide,
+}: MobileMoreSheetProps) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -282,6 +288,21 @@ export default function MobileMoreSheet({ isOpen, onClose, onOpenAiModal }: Mobi
             );
           })}
         </div>
+
+        {/* Botón para instalar la PWA en Android / iPhone (se oculta cuando ya está instalada) */}
+        {onOpenInstallGuide && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenInstallGuide();
+            }}
+            className="w-full py-2.5 px-4 rounded-2xl bg-[#073B2E] hover:bg-[#094D3C] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs active:scale-[0.99] transition-all cursor-pointer"
+          >
+            <Smartphone className="w-4 h-4 text-emerald-300" />
+            <span>{language === "es" ? "Instalar App (Android / iPhone)" : "Install App (Android / iPhone)"}</span>
+          </button>
+        )}
 
         {/* Acceso rápido al Copiloto IA (solo administradores) */}
         {!isClient && onOpenAiModal && (

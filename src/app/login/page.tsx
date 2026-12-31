@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { loadRememberedEmail, rememberLogin } from "@/lib/remember-login";
+import { LoginPwaInstallCard } from "@/components/pwa/PwaInstallBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -232,6 +233,9 @@ export default function LoginPage() {
         >
           <LoginForm />
         </Suspense>
+
+        {/* Guía rápida de instalación en Android e iPhone (se oculta si ya está instalada como app) */}
+        <LoginPwaInstallCard />
       </main>
 
       {/* Footer Minimalista */}

@@ -4,7 +4,7 @@
 import React, { useEffect, useState, useRef, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { X, ChevronDown, Check } from "lucide-react";
+import { X, ChevronDown, Check, Smartphone } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useClientOptions } from "@/hooks/useClientOptions";
@@ -16,6 +16,7 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenAiModal?: () => void;
+  onOpenInstallGuide?: () => void;
 }
 
 export default function Sidebar(props: SidebarProps) {
@@ -26,7 +27,7 @@ export default function Sidebar(props: SidebarProps) {
   );
 }
 
-function SidebarContent({ isOpen, onClose }: SidebarProps) {
+function SidebarContent({ isOpen, onClose, onOpenInstallGuide }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -382,6 +383,24 @@ function SidebarContent({ isOpen, onClose }: SidebarProps) {
             </div>
           ))}
         </nav>
+
+        {onOpenInstallGuide && (
+          <div className="pt-3 mt-2 border-t border-[#E2E5EB] dark:border-[#1F242D]">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenInstallGuide();
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl bg-[#073B2E] hover:bg-[#094D3C] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              <Smartphone className="w-4 h-4 text-emerald-300 shrink-0" />
+              <span className="truncate">
+                {language === "es" ? "Instalar App (iOS / Android)" : "Install App (iOS / Android)"}
+              </span>
+            </button>
+          </div>
+        )}
       </aside>
     </>
   );
