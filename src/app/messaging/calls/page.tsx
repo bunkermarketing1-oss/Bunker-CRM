@@ -118,9 +118,9 @@ function CallsContent() {
           </h1>
         </div>
 
-        {/* Controles del encabezado: Selector de Marca + Botón de Actualizar */}
+        {/* Controles del encabezado: Selector de Marca (solo en vista global) + Botón de Actualizar */}
         <div className="flex items-center gap-2.5 self-start sm:self-auto flex-wrap">
-          {isAdmin && clientOptions.length > 1 && (
+          {isAdmin && !activeClientId && clientOptions.length > 1 && (
             <div className="flex items-center gap-1.5 bg-white border border-[#EAECF0] rounded-xl px-3 py-2 shadow-2xs">
               <Building2 className="w-4 h-4 text-amber-600 flex-shrink-0" />
               <select

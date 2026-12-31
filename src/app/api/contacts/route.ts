@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { clientBelongsToOrg } from "@/lib/validation-helpers";
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const clientId = searchParams.get("clientId");
 
-    const where: any = {
+    const where: Prisma.ContactWhereInput = {
       organizationId: user!.organizationId,
       isDeleted: false,
     };
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, contacts });
-  } catch (error: any) {
+  } catch (error) {
     console.error("GET /api/contacts error:", error);
     return NextResponse.json(
       { success: false, error: "Error al consultar contactos." },
@@ -94,7 +95,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let normalizedPhone: string | null = null;
     let formattedPhone: string | null = null;
     if (phone) {
       const phoneCheck = validateAndNormalizePhone(phone);
@@ -104,7 +104,6 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      normalizedPhone = phoneCheck.normalized;
       formattedPhone = phoneCheck.formatted || phone;
     }
 
@@ -118,19 +117,17 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Atomic creation with primary contact management
+    // Atomic creation with primary contact management (siempre usando targetClientId validado en servidor)
     const contact = await prisma.$transaction(async (tx) => {
-      // Check existing contacts count
       const existingCount = await tx.contact.count({
-        where: { clientId, organizationId: user!.organizationId, isDeleted: false },
+        where: { clientId: targetClientId, organizationId: user!.organizationId, isDeleted: false },
       });
 
-      // If user marks as primary or it's the very first contact, it will be primary
       const shouldBePrimary = Boolean(isPrimary) || existingCount === 0;
 
       if (shouldBePrimary) {
         await tx.contact.updateMany({
-          where: { clientId, organizationId: user!.organizationId, isDeleted: false },
+          where: { clientId: targetClientId, organizationId: user!.organizationId, isDeleted: false },
           data: { isPrimary: false },
         });
       }
@@ -148,7 +145,6 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      // Log in audit trail
       await tx.auditLog.create({
         data: {
           organizationId: user!.organizationId,
@@ -157,7 +153,7 @@ export async function POST(req: NextRequest) {
           entityType: "Contact",
           entityId: created.id,
           detailsJson: JSON.stringify({
-            clientId,
+            clientId: targetClientId,
             name: `${created.firstName} ${created.lastName || ""}`.trim(),
             isPrimary: shouldBePrimary,
           }),
@@ -168,7 +164,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, contact }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("POST /api/contacts error:", error);
     return NextResponse.json(
       { success: false, error: "Error al registrar contacto." },
@@ -268,7 +264,7 @@ export async function PUT(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, contact: updated });
-  } catch (error: any) {
+  } catch (error) {
     console.error("PUT /api/contacts error:", error);
     return NextResponse.json(
       { success: false, error: "Error al actualizar contacto." },
@@ -313,7 +309,7 @@ export async function DELETE(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, message: "Contacto eliminado correctamente." });
-  } catch (error: any) {
+  } catch (error) {
     console.error("DELETE /api/contacts error:", error);
     return NextResponse.json(
       { success: false, error: "Error al eliminar contacto." },

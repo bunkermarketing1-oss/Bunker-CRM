@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { clientBelongsToOrg, leadBelongsToOrg } from "@/lib/validation-helpers";
+import {
+  ACTIVITY_OUTCOMES,
+  ACTIVITY_TYPES,
+  clientBelongsToOrg,
+  leadBelongsToOrg,
+  leadBelongsToScope,
+} from "@/lib/validation-helpers";
+import { ACTIVITY_OUTCOME } from "@/lib/constants/crm";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +23,7 @@ export async function GET(req: NextRequest) {
     const clientId = searchParams.get("clientId");
     const leadId = searchParams.get("leadId");
 
-    const where: any = {};
+    const where: Prisma.ActivityWhereInput = {};
 
     if (user!.isClientUser) {
       if (!user!.clientId) {
@@ -62,7 +70,7 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, activities });
-  } catch (error: any) {
+  } catch (error) {
     console.error("GET /api/activities error:", error);
     return NextResponse.json({ success: false, error: "Error al consultar actividades." }, { status: 500 });
   }
@@ -76,42 +84,50 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const { type, title, description, outcome, clientId, leadId } = body;
 
-    if (!title || !type) {
+    if (!title || typeof title !== "string" || !title.trim() || !type || typeof type !== "string") {
       return NextResponse.json({ success: false, error: "Título y tipo son requeridos." }, { status: 400 });
     }
+    if (!(ACTIVITY_TYPES as readonly string[]).includes(type)) {
+      return NextResponse.json({ success: false, error: "El tipo de actividad no es válido." }, { status: 400 });
+    }
 
-    let targetClientId = clientId;
+    const cleanOutcome = outcome ? String(outcome) : ACTIVITY_OUTCOME.COMPLETED;
+    if (!(ACTIVITY_OUTCOMES as readonly string[]).includes(cleanOutcome)) {
+      return NextResponse.json({ success: false, error: "El resultado de la actividad no es válido." }, { status: 400 });
+    }
+
+    let targetClientId: string | null = typeof clientId === "string" && clientId.trim() ? clientId : null;
     if (user!.isClientUser) {
       if (!user!.clientId) {
         return NextResponse.json({ success: false, error: "Usuario cliente no tiene empresa asociada." }, { status: 403 });
       }
       targetClientId = user!.clientId;
-    } else if (clientId) {
-      const client = await prisma.client.findFirst({
-        where: { id: clientId, organizationId: user!.organizationId },
-      });
-      if (!client) {
+    } else if (targetClientId) {
+      if (!(await clientBelongsToOrg(user!.organizationId, targetClientId))) {
         return NextResponse.json({ success: false, error: "Cliente no pertenece a su organización." }, { status: 404 });
       }
     }
 
-    if (leadId) {
-      const lead = await prisma.lead.findFirst({
-        where: { id: leadId, organizationId: user!.organizationId },
-      });
-      if (!lead) {
-        return NextResponse.json({ success: false, error: "Prospecto no pertenece a su organización." }, { status: 404 });
+    const cleanLeadId = typeof leadId === "string" && leadId.trim() ? leadId : null;
+    if (cleanLeadId) {
+      const leadAllowed = await leadBelongsToScope(
+        user!.organizationId,
+        cleanLeadId,
+        user!.isClientUser ? user!.clientId : null
+      );
+      if (!leadAllowed) {
+        return NextResponse.json({ success: false, error: "Prospecto no encontrado en su espacio de trabajo." }, { status: 404 });
       }
     }
 
     const activity = await prisma.activity.create({
       data: {
-        type, // call, meeting, email, note, sms
+        type,
         title: title.trim(),
-        description: description?.trim() || null,
-        outcome: outcome || "completed",
-        clientId: targetClientId || null,
-        leadId: leadId || null,
+        description: typeof description === "string" ? description.trim() || null : null,
+        outcome: cleanOutcome,
+        clientId: targetClientId,
+        leadId: cleanLeadId,
         userId: user!.id,
       },
       include: {
@@ -122,7 +138,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, activity }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("POST /api/activities error:", error);
     return NextResponse.json({ success: false, error: "Error al registrar actividad." }, { status: 500 });
   }

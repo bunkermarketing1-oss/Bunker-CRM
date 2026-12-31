@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { clientBelongsToOrg } from "@/lib/validation-helpers";
 import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,15 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const requestedClientId = searchParams.get("clientId");
 
+    if (requestedClientId && requestedClientId !== "all") {
+      if (!(await clientBelongsToOrg(user!.organizationId, requestedClientId))) {
+        return NextResponse.json(
+          { success: false, error: "Cliente no pertenece a su organización." },
+          { status: 404 }
+        );
+      }
+    }
+
     const dbCampaigns = await prisma.campaign.findMany({
       where: {
         organizationId: user!.organizationId,
@@ -23,7 +33,8 @@ export async function GET(req: NextRequest) {
       take: 8,
       orderBy: { updatedAt: "desc" },
       include: {
-        connectedAccount: { include: { client: true } },
+        // Select explícito: nunca leer accessTokenEnc cuando solo necesitamos el nombre de la marca.
+        connectedAccount: { select: { id: true, clientId: true, client: { select: { name: true } } } },
         metrics: { orderBy: { date: "desc" }, take: 1 },
       },
     });
@@ -149,7 +160,22 @@ export async function POST(req: NextRequest) {
     if (errorResponse) return errorResponse;
 
     const body = await req.json().catch(() => ({}));
-    const { campaignId, actionType } = body;
+    const campaignId = typeof body?.campaignId === "string" && body.campaignId.trim() ? body.campaignId.trim() : null;
+    const actionType = typeof body?.actionType === "string" ? body.actionType : "";
+    const ALLOWED_ACTIONS = new Set(["scale_budget", "rotate_creative", "switch_instant_form"]);
+    if (!ALLOWED_ACTIONS.has(actionType)) {
+      return NextResponse.json({ success: false, error: "Acción de optimización no válida." }, { status: 400 });
+    }
+
+    if (campaignId) {
+      const camp = await prisma.campaign.findFirst({
+        where: { id: campaignId, organizationId: user!.organizationId },
+        select: { id: true },
+      });
+      if (!camp) {
+        return NextResponse.json({ success: false, error: "Campaña no encontrada en su organización." }, { status: 404 });
+      }
+    }
 
     let message = "";
     if (actionType === "scale_budget") {

@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAdmin } from "@/lib/auth";
@@ -169,11 +170,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Provision user in Supabase Auth securely
+    // Provision user in Supabase Auth securely (CSPRNG en vez de Math.random)
     const supabaseAdmin = getSupabaseAdmin();
-    const securePassword = password && typeof password === "string" && password.length >= 8
-      ? password
-      : `Bunker${Math.random().toString(36).slice(-8)}!`;
+    if (password !== undefined && password !== null && password !== "") {
+      if (typeof password !== "string" || password.length < 8) {
+        return NextResponse.json(
+          { success: false, error: "La contraseña debe tener al menos 8 caracteres." },
+          { status: 400 }
+        );
+      }
+    }
+    const securePassword =
+      typeof password === "string" && password.length >= 8
+        ? password
+        : `Bk!${randomBytes(12).toString("base64url")}9`;
 
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email: cleanEmail,
@@ -188,9 +198,15 @@ export async function POST(req: NextRequest) {
 
     if (authError || !authData.user) {
       console.error("Error creating user in Supabase Auth:", authError);
+      const isDuplicate = authError?.message?.toLowerCase().includes("already");
       return NextResponse.json(
-        { success: false, error: authError?.message || "Error al crear cuenta en el proveedor de autenticación." },
-        { status: 400 }
+        {
+          success: false,
+          error: isDuplicate
+            ? "Ya existe una cuenta registrada con este correo electrónico."
+            : "No se pudo crear la cuenta en el proveedor de autenticación.",
+        },
+        { status: isDuplicate ? 409 : 400 }
       );
     }
 

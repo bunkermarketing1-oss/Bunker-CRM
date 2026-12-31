@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireAuth, requireAdmin } from "@/lib/auth";
+import { requireAuth, requireAdmin, requireManager } from "@/lib/auth";
 import { CLIENT_STATUSES, parseAmount } from "@/lib/validation-helpers";
 import { createClientSchema } from "@/lib/validations/client";
 import { ClientServiceError, createClient } from "@/services/clients.service";
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    let orderBy: any = { createdAt: "desc" };
+    let orderBy: Prisma.ClientOrderByWithRelationInput = { createdAt: "desc" };
     if (sort === "name_asc") orderBy = { name: "asc" };
     else if (sort === "name_desc") orderBy = { name: "desc" };
     else if (sort === "revenue_desc") orderBy = { revenue: "desc" };
@@ -114,7 +114,7 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, clients });
-  } catch (error: any) {
+  } catch (error) {
     console.error("GET /api/clients error:", error);
     return NextResponse.json({ success: false, error: "Error al consultar clientes." }, { status: 500 });
   }
@@ -148,9 +148,11 @@ export async function POST(req: NextRequest) {
   }
 }
 
+const MAX_LOGO_URL_LENGTH = 300_000;
+
 export async function PUT(req: NextRequest) {
   try {
-    const { user, errorResponse } = await requireAuth(req);
+    const { user, errorResponse } = await requireManager(req);
     if (errorResponse) return errorResponse;
 
     const body = await req.json().catch(() => ({}));
@@ -177,6 +179,13 @@ export async function PUT(req: NextRequest) {
       }
     }
 
+    if (typeof logoUrl === "string" && logoUrl.length > MAX_LOGO_URL_LENGTH) {
+      return NextResponse.json(
+        { success: false, error: "La imagen es demasiado pesada. Sube una más pequeña." },
+        { status: 400 }
+      );
+    }
+
     if (name !== undefined && (typeof name !== "string" || name.trim() === "")) {
       return NextResponse.json({ success: false, error: "El nombre del cliente es obligatorio." }, { status: 400 });
     }
@@ -195,6 +204,9 @@ export async function PUT(req: NextRequest) {
       revenueAmount = parsed;
     }
 
+    // Igual que en PUT /api/clients/[id]: un usuario cliente solo edita datos de presentación de su marca.
+    const isClientCaller = user!.isClientUser;
+
     const client = await prisma.client.update({
       where: { id },
       data: {
@@ -205,16 +217,27 @@ export async function PUT(req: NextRequest) {
         website: website !== undefined ? website?.trim() || null : undefined,
         industry: industry !== undefined ? industry?.trim() || "General" : undefined,
         logoUrl: logoUrl !== undefined ? logoUrl?.trim() || null : undefined,
-        status: status !== undefined ? status : undefined,
-        revenue: revenueAmount,
-        smsConsent: smsConsent !== undefined ? Boolean(smsConsent) : undefined,
-        smsConsentAt: smsConsent !== undefined ? (smsConsent ? new Date() : null) : undefined,
-        notes: notes !== undefined ? notes?.trim() || null : undefined,
+        status: !isClientCaller && status !== undefined ? status : undefined,
+        revenue: !isClientCaller && revenueAmount !== undefined ? revenueAmount : undefined,
+        smsConsent: !isClientCaller && smsConsent !== undefined ? Boolean(smsConsent) : undefined,
+        smsConsentAt: !isClientCaller && smsConsent !== undefined ? (smsConsent ? new Date() : null) : undefined,
+        notes: !isClientCaller && notes !== undefined ? notes?.trim() || null : undefined,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        organizationId: user!.organizationId,
+        userId: user!.id,
+        action: "client_updated",
+        entityType: "Client",
+        entityId: client.id,
+        detailsJson: JSON.stringify({ name: client.name, status: client.status }),
       },
     });
 
     return NextResponse.json({ success: true, client });
-  } catch (error: any) {
+  } catch (error) {
     console.error("PUT /api/clients error:", error);
     return NextResponse.json({ success: false, error: "Error al actualizar cliente." }, { status: 500 });
   }
@@ -249,8 +272,19 @@ export async function DELETE(req: NextRequest) {
       },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        organizationId: user!.organizationId,
+        userId: user!.id,
+        action: "client_deleted",
+        entityType: "Client",
+        entityId: client.id,
+        detailsJson: JSON.stringify({ name: client.name }),
+      },
+    });
+
     return NextResponse.json({ success: true, client });
-  } catch (error: any) {
+  } catch (error) {
     console.error("DELETE /api/clients error:", error);
     return NextResponse.json({ success: false, error: "Error al eliminar cliente." }, { status: 500 });
   }

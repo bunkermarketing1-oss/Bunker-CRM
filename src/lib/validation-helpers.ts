@@ -29,6 +29,27 @@ export async function isOrgMember(organizationId: string, userId: string): Promi
   return Boolean(member);
 }
 
+/**
+ * Valida que un usuario pertenezca a la organización y, si se opera dentro del portal de
+ * un cliente (`clientId`), que sea un usuario activo de esa misma empresa.
+ */
+export async function isUserAllowedInScope(
+  organizationId: string,
+  userId: string,
+  clientId?: string | null
+): Promise<boolean> {
+  const user = await prisma.user.findFirst({
+    where: {
+      id: userId,
+      isActive: true,
+      memberships: { some: { organizationId } },
+      ...(clientId ? { clientId } : {}),
+    },
+    select: { id: true },
+  });
+  return Boolean(user);
+}
+
 export async function stageBelongsToOrg(organizationId: string, stageId: string): Promise<boolean> {
   const stage = await prisma.pipelineStage.findFirst({ where: { id: stageId, organizationId } });
   return Boolean(stage);
@@ -44,10 +65,40 @@ export async function leadBelongsToOrg(organizationId: string, leadId: string): 
   return Boolean(lead);
 }
 
+/** Verifica que un lead pertenezca a la organización y, para usuarios CLIENT, estrictamente a su marca. */
+export async function leadBelongsToScope(
+  organizationId: string,
+  leadId: string,
+  clientId?: string | null
+): Promise<boolean> {
+  const lead = await prisma.lead.findFirst({
+    where: {
+      id: leadId,
+      organizationId,
+      isDeleted: false,
+      ...(clientId ? { clientId } : {}),
+    },
+    select: { id: true },
+  });
+  return Boolean(lead);
+}
+
 export async function contactBelongsToOrg(organizationId: string, contactId: string): Promise<boolean> {
   const contact = await prisma.contact.findFirst({ where: { id: contactId, organizationId, isDeleted: false } });
   return Boolean(contact);
 }
 
 export const TASK_STATUSES = ["pending", "completed", "cancelled"] as const;
-export const ACTIVITY_TYPES = ["call", "meeting", "email", "note", "follow_up"] as const;
+export const TASK_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
+export const ACTIVITY_TYPES = [
+  "call",
+  "meeting",
+  "email",
+  "note",
+  "sms",
+  "follow_up",
+  "whatsapp",
+  "messenger",
+  "instagram",
+] as const;
+export const ACTIVITY_OUTCOMES = ["completed", "pending", "missed"] as const;

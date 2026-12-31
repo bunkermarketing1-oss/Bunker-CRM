@@ -6,7 +6,7 @@ import { createLeadSchema, updateLeadSchema } from "@/lib/validations/lead";
 import { validateAndNormalizePhone } from "@/lib/phone";
 import { findDuplicateLeads } from "@/lib/validations/duplicate-detector";
 import { computeInitialQualification } from "@/lib/lead-scoring";
-import { clientBelongsToOrg } from "@/lib/validation-helpers";
+import { clientBelongsToOrg, isUserAllowedInScope } from "@/lib/validation-helpers";
 import { assignLeadRoundRobin } from "@/services/round-robin.service";
 
 export const dynamic = "force-dynamic";
@@ -168,20 +168,40 @@ export async function POST(req: NextRequest) {
 
     const data = validationResult.data;
 
-    // 2. Validate Assigned Owner if provided
+    // Resolve target clientId before duplicate check & owner validation so brand isolation is airtight.
+    const rawClientId =
+      typeof rawBody === "object" && rawBody !== null && typeof (rawBody as { clientId?: unknown }).clientId === "string"
+        ? (rawBody as { clientId: string }).clientId
+        : null;
+    let targetClientId = data.clientId || rawClientId || null;
+    if (user!.isClientUser) {
+      if (!user!.clientId) {
+        return NextResponse.json({ success: false, error: "Usuario cliente no tiene empresa asociada." }, { status: 403 });
+      }
+      targetClientId = user!.clientId;
+    }
+    if (!user!.isClientUser && targetClientId) {
+      if (!(await clientBelongsToOrg(user!.organizationId, targetClientId))) {
+        return NextResponse.json(
+          { success: false, error: "La empresa o cliente especificado no pertenece a su organización." },
+          { status: 400 }
+        );
+      }
+    }
+
+    // 2. Validate Assigned Owner if provided (for CLIENT users, must belong to their own brand)
     const assignedOwnerId = data.ownerId || null;
     if (data.ownerId) {
-      const isMember = await prisma.organizationMember.findFirst({
-        where: {
-          organizationId: user!.organizationId,
-          userId: data.ownerId,
-        },
-      });
-      if (!isMember) {
+      const allowedOwner = await isUserAllowedInScope(
+        user!.organizationId,
+        data.ownerId,
+        user!.isClientUser ? user!.clientId : null
+      );
+      if (!allowedOwner) {
         return NextResponse.json(
           {
             success: false,
-            error: "El asesor responsable asignado no pertenece a su organización.",
+            error: "El asesor responsable asignado no pertenece a su equipo.",
           },
           { status: 400 }
         );
@@ -199,10 +219,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 4. Duplicate Lead Detection
+    // 4. Duplicate Lead Detection (scoped by brand so Brand A never sees Brand B's leads)
     if (!data.forceDuplicate && (data.email || normalizedPhone || data.phone)) {
       const duplicates = await findDuplicateLeads({
         organizationId: user!.organizationId,
+        clientId: targetClientId,
         email: data.email,
         phone: data.phone,
         normalizedPhone,
@@ -215,7 +236,7 @@ export async function POST(req: NextRequest) {
             duplicateDetected: true,
             matches: duplicates,
             error:
-              "Se detectó un prospecto existente con el mismo correo electrónico o teléfono en su organización.",
+              "Se detectó un prospecto existente con el mismo correo electrónico o teléfono en esta marca.",
           },
           { status: 409 } // 409 Conflict
         );
@@ -224,23 +245,6 @@ export async function POST(req: NextRequest) {
 
     // 5. Calculate algorithmic AI qualification score (budget thresholds expressed in USD)
     const qualification = data.qualification ?? computeInitialQualification(data);
-
-    // Resolve target clientId
-    let targetClientId = data.clientId || (rawBody as any)?.clientId || null;
-    if (user!.isClientUser) {
-      if (!user!.clientId) {
-        return NextResponse.json({ success: false, error: "Usuario cliente no tiene empresa asociada." }, { status: 403 });
-      }
-      targetClientId = user!.clientId;
-    }
-    if (!user!.isClientUser && targetClientId) {
-      if (!(await clientBelongsToOrg(user!.organizationId, targetClientId))) {
-        return NextResponse.json(
-          { success: false, error: "La empresa o cliente especificado no pertenece a su organización." },
-          { status: 400 }
-        );
-      }
-    }
 
     // 6. Create Lead in Database with Strict Organization and Client Isolation
     const lead = await prisma.lead.create({
@@ -319,7 +323,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, lead }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("POST /api/leads error:", error);
     return NextResponse.json(
       { success: false, error: "Error al registrar prospecto." },
@@ -375,20 +379,28 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    // 3. Verify ownerId if updated
+    // 3. Verify ownerId and clientId if updated
     if (data.ownerId) {
-      const isMember = await prisma.organizationMember.findFirst({
-        where: {
-          organizationId: user!.organizationId,
-          userId: data.ownerId,
-        },
-      });
-      if (!isMember) {
+      const allowedOwner = await isUserAllowedInScope(
+        user!.organizationId,
+        data.ownerId,
+        user!.isClientUser ? user!.clientId : null
+      );
+      if (!allowedOwner) {
         return NextResponse.json(
           {
             success: false,
-            error: "El asesor asignado no pertenece a su organización.",
+            error: "El asesor asignado no pertenece a su equipo.",
           },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (!user!.isClientUser && data.clientId) {
+      if (!(await clientBelongsToOrg(user!.organizationId, data.clientId))) {
+        return NextResponse.json(
+          { success: false, error: "La empresa seleccionada no pertenece a su organización." },
           { status: 400 }
         );
       }
@@ -445,7 +457,7 @@ export async function PUT(req: NextRequest) {
     trackField("campaign", existing.campaign, data.campaign);
     trackField("notes", existing.notes, data.notes);
 
-    const auditOperations: any[] = [];
+    const auditOperations: Prisma.PrismaPromise<unknown>[] = [];
     if (data.source && data.source !== existing.source) {
       auditOperations.push(
         prisma.auditLog.create({
@@ -517,7 +529,7 @@ export async function PUT(req: NextRequest) {
     ]);
 
     return NextResponse.json({ success: true, lead: updatedLead });
-  } catch (error: any) {
+  } catch (error) {
     console.error("PUT /api/leads error:", error);
     return NextResponse.json(
       { success: false, error: "Error al actualizar prospecto." },
@@ -573,7 +585,7 @@ export async function DELETE(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, lead });
-  } catch (error: any) {
+  } catch (error) {
     console.error("DELETE /api/leads error:", error);
     return NextResponse.json(
       { success: false, error: "Error al eliminar prospecto." },

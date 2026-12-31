@@ -89,6 +89,7 @@ export async function analyzeCall(callId: string): Promise<CallAnalysisResult> {
       method: "GET",
       headers: { Authorization: authHeader },
       redirect: "follow",
+      signal: AbortSignal.timeout(30000),
     });
 
     if (!twilioRes.ok) {
@@ -111,7 +112,7 @@ export async function analyzeCall(callId: string): Promise<CallAnalysisResult> {
   const transcriptionText = transcriptionResult.text || "";
 
   // 3. Generar análisis con Chat Completions
-  const { apiKey, model } = getAiConfig();
+  const { apiKey, model, provider } = getAiConfig();
   let analysis: ParsedAnalysis = {
     summary: "Llamada procesada sin transcripción de voz disponible.",
     keyTakeaways: "Audio breve o sin conversación comprensible.",
@@ -151,6 +152,7 @@ ${transcriptionText}
     const completion = await createChatCompletion({
       apiKey,
       model,
+      provider,
       messages: promptMessages,
       maxOutputTokens: 600,
       timeoutMs: 30000,

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHmac, randomBytes } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { resolveAppBaseUrl } from "@/lib/url";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ function parseSignedRequest(signedRequest: string, secret: string): { user_id?: 
     const sig = Buffer.from(encodedSig.replace(/-/g, "+").replace(/_/g, "/"), "base64");
     const expectedSig = createHmac("sha256", secret).update(payload).digest();
 
-    if (sig.length !== expectedSig.length || !sig.equals(expectedSig)) {
+    if (sig.length !== expectedSig.length || !timingSafeEqual(sig, expectedSig)) {
       return null;
     }
 
@@ -44,16 +44,29 @@ export async function POST(req: NextRequest) {
       signedRequest = (formData.get("signed_request") as string) || "";
     } else {
       const body = await req.json().catch(() => ({}));
-      signedRequest = body.signed_request || "";
+      signedRequest = typeof body.signed_request === "string" ? body.signed_request : "";
     }
 
     const appSecret = process.env.META_APP_SECRET || "";
-    const data = appSecret ? parseSignedRequest(signedRequest, appSecret) : null;
-    const userId = data?.user_id || "unknown";
+    if (!appSecret) {
+      return NextResponse.json(
+        { success: false, error: "META_APP_SECRET no configurado en el servidor." },
+        { status: 503 }
+      );
+    }
 
+    const data = parseSignedRequest(signedRequest, appSecret);
+    if (!data?.user_id) {
+      return NextResponse.json(
+        { success: false, error: "Firma signed_request ausente o inválida." },
+        { status: 400 }
+      );
+    }
+
+    const userId = String(data.user_id);
     const confirmationCode = `DEL-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString("hex").toUpperCase()}`;
     const baseUrl = resolveAppBaseUrl(req);
-    const trackingUrl = `${baseUrl.replace(/\/$/, "")}/data-deletion?ticket=${confirmationCode}&user=${userId}`;
+    const trackingUrl = `${baseUrl.replace(/\/$/, "")}/data-deletion?ticket=${encodeURIComponent(confirmationCode)}&user=${encodeURIComponent(userId)}`;
 
     return NextResponse.json({
       url: trackingUrl,
@@ -61,10 +74,9 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Meta data deletion callback error:", error);
-    const confirmationCode = `DEL-${Date.now().toString(36).toUpperCase()}`;
-    return NextResponse.json({
-      url: `${(process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "")}/data-deletion`,
-      confirmation_code: confirmationCode,
-    });
+    return NextResponse.json(
+      { success: false, error: "No se pudo procesar la solicitud de eliminación." },
+      { status: 500 }
+    );
   }
 }

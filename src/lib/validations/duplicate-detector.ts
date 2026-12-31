@@ -1,7 +1,10 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export interface DuplicateCheckParams {
   organizationId: string;
+  /** Cuando viene definido, aísla la detección de duplicados a esa marca (cada marca es un mundo). */
+  clientId?: string | null;
   email?: string | null;
   phone?: string | null;
   normalizedPhone?: string | null;
@@ -19,17 +22,18 @@ export interface DuplicateMatch {
 }
 
 /**
- * Searches for possible duplicates within the authorized organization using
- * normalized email and normalized telephone number.
+ * Searches for possible duplicates within the authorized organization (and brand when scoped)
+ * using normalized email and normalized telephone number.
  */
 export async function findDuplicateLeads({
   organizationId,
+  clientId,
   email,
   phone,
   normalizedPhone,
   excludeLeadId,
 }: DuplicateCheckParams): Promise<DuplicateMatch[]> {
-  const orConditions: any[] = [];
+  const orConditions: Prisma.LeadWhereInput[] = [];
 
   const cleanEmail = email?.trim().toLowerCase();
   if (cleanEmail) {
@@ -51,15 +55,13 @@ export async function findDuplicateLeads({
     return [];
   }
 
-  const whereClause: any = {
+  const whereClause: Prisma.LeadWhereInput = {
     organizationId,
     isDeleted: false,
     OR: orConditions,
+    ...(clientId ? { clientId } : {}),
+    ...(excludeLeadId ? { id: { not: excludeLeadId } } : {}),
   };
-
-  if (excludeLeadId) {
-    whereClause.id = { not: excludeLeadId };
-  }
 
   const matches = await prisma.lead.findMany({
     where: whereClause,

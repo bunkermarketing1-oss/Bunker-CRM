@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireRole } from "@/lib/auth";
 import {
@@ -7,7 +8,7 @@ import {
   parseProbability,
   stageBelongsToOrg,
   clientBelongsToOrg,
-  leadBelongsToOrg,
+  leadBelongsToScope,
 } from "@/lib/validation-helpers";
 import { OPPORTUNITY_STATUS } from "@/lib/constants/crm";
 import { runOpportunityAutomations } from "@/services/opportunity-automations.service";
@@ -22,12 +23,18 @@ export async function GET(req: NextRequest) {
     const { user, errorResponse } = await requireAuth(req);
     if (errorResponse) return errorResponse;
 
-    const oppWhere: any = { isDeleted: false, organizationId: user!.organizationId };
+    const oppWhere: Prisma.OpportunityWhereInput = { isDeleted: false, organizationId: user!.organizationId };
     if (user!.isClientUser) {
       oppWhere.clientId = user!.clientId || "__NO_CLIENT__";
     } else {
       const requestedClientId = req.nextUrl.searchParams.get("clientId");
       if (requestedClientId && requestedClientId !== "all") {
+        if (!(await clientBelongsToOrg(user!.organizationId, requestedClientId))) {
+          return NextResponse.json(
+            { success: false, error: "Cliente no pertenece a su organización." },
+            { status: 404 }
+          );
+        }
         oppWhere.clientId = requestedClientId;
       }
     }
@@ -54,10 +61,10 @@ export async function GET(req: NextRequest) {
 
     stages.forEach((stage) => {
       stage.opportunities.forEach((opp) => {
-        if (opp.status === "open") {
+        if (opp.status === OPPORTUNITY_STATUS.OPEN) {
           totalPipelineValue += opp.value;
           openDealsCount += 1;
-        } else if (opp.status === "won") {
+        } else if (opp.status === OPPORTUNITY_STATUS.WON) {
           totalWonValue += opp.value;
         }
       });
@@ -72,7 +79,7 @@ export async function GET(req: NextRequest) {
         openDealsCount,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("GET /api/pipeline error:", error);
     return NextResponse.json({ success: false, error: "Error al consultar pipeline comercial." }, { status: 500 });
   }
@@ -123,12 +130,19 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Every referenced record must belong to the authenticated user's organization.
+    // Every referenced record must belong to the authenticated user's scope.
     if (!(await stageBelongsToOrg(user!.organizationId, stageId))) {
       return badRequest("Etapa de pipeline no válida para su organización.");
     }
-    if (leadId && !(await leadBelongsToOrg(user!.organizationId, String(leadId)))) {
-      return badRequest("El prospecto indicado no pertenece a su organización.");
+    if (
+      leadId &&
+      !(await leadBelongsToScope(
+        user!.organizationId,
+        String(leadId),
+        user!.isClientUser ? user!.clientId : null
+      ))
+    ) {
+      return badRequest("El prospecto indicado no pertenece a su espacio de trabajo.");
     }
 
     const opportunity = await prisma.opportunity.create({
@@ -141,7 +155,7 @@ export async function POST(req: NextRequest) {
         value: amount,
         probability: prob,
         expectedClose: closeDate,
-        status: "open",
+        status: OPPORTUNITY_STATUS.OPEN,
         isDemo: false,
       },
       include: {
@@ -152,7 +166,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, opportunity }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("POST /api/pipeline error:", error);
     return NextResponse.json({ success: false, error: "Error al registrar oportunidad." }, { status: 500 });
   }
@@ -185,7 +199,7 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const data: any = {};
+    const data: Prisma.OpportunityUncheckedUpdateInput = {};
 
     if (stageId !== undefined && stageId !== null && stageId !== "") {
       if (typeof stageId !== "string" || !(await stageBelongsToOrg(user!.organizationId, stageId))) {
@@ -252,7 +266,7 @@ export async function PUT(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, opportunity });
-  } catch (error: any) {
+  } catch (error) {
     console.error("PUT /api/pipeline error:", error);
     return NextResponse.json({ success: false, error: "Error al actualizar oportunidad." }, { status: 500 });
   }
@@ -291,7 +305,7 @@ export async function DELETE(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, opportunity });
-  } catch (error: any) {
+  } catch (error) {
     console.error("DELETE /api/pipeline error:", error);
     return NextResponse.json({ success: false, error: "Error al eliminar oportunidad." }, { status: 500 });
   }

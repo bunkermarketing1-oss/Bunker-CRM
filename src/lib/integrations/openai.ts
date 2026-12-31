@@ -236,6 +236,11 @@ export async function transcribeAudio(
   if (provider === AI_PROVIDER.GEMINI) {
     try {
       const endpoint = `${GEMINI_API_BASE_URL}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const generationConfig = /^gemini-3/i.test(model)
+        ? { thinkingConfig: { thinkingLevel: "minimal" } }
+        : /^gemini-2\.5-flash/i.test(model)
+          ? { thinkingConfig: { thinkingBudget: 0 } }
+          : undefined;
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -256,6 +261,7 @@ export async function transcribeAudio(
               ],
             },
           ],
+          ...(generationConfig ? { generationConfig } : {}),
         }),
         signal: AbortSignal.timeout(60000),
       });

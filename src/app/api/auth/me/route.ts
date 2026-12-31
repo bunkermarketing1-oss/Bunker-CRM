@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
         organizationSlug: user.organizationSlug,
       },
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("Error en GET /api/auth/me:", err);
     return NextResponse.json(
       { success: false, authenticated: false, error: "Error al verificar sesión." },

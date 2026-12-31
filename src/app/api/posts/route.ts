@@ -51,6 +51,8 @@ export async function GET(req: NextRequest) {
   }
 }
 
+const POST_STATUSES = ["draft", "scheduled", "published", "failed"] as const;
+
 export async function POST(req: NextRequest) {
   try {
     const { user, errorResponse } = await requireAdmin(req);
@@ -63,43 +65,55 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "El contenido de la publicación es obligatorio." }, { status: 400 });
     }
 
-    let status = "draft";
-    let scheduledDate = null;
-    let publishedAt = null;
-    let errorMessage = null;
+    let status: (typeof POST_STATUSES)[number] = "draft";
+    let scheduledDate: Date | null = null;
+    let publishedAt: Date | null = null;
+    let errorMessage: string | null = null;
 
     if (scheduledFor) {
-      status = "scheduled";
       scheduledDate = new Date(scheduledFor);
+      if (isNaN(scheduledDate.getTime())) {
+        return NextResponse.json({ success: false, error: "La fecha de programación no es válida." }, { status: 400 });
+      }
+      status = "scheduled";
+    }
+
+    let validatedAccountId: string | null = null;
+    let connectedAccount: { id: string; status: string } | null = null;
+    if (typeof connectedAccountId === "string" && connectedAccountId.trim()) {
+      connectedAccount = await prisma.connectedAccount.findFirst({
+        where: { id: connectedAccountId, organizationId: user!.organizationId },
+        select: { id: true, status: true },
+      });
+      if (!connectedAccount) {
+        return NextResponse.json(
+          { success: false, error: "La cuenta conectada no pertenece a su organización." },
+          { status: 404 }
+        );
+      }
+      validatedAccountId = connectedAccount.id;
     }
 
     if (publishNow) {
-      if (!connectedAccountId) {
+      if (!connectedAccount) {
         status = "failed";
         errorMessage = "Para publicar inmediatamente debes seleccionar una cuenta conectada autorizada.";
+      } else if (connectedAccount.status !== "active") {
+        status = "failed";
+        errorMessage = "La cuenta seleccionada no tiene permisos vigentes de publicación.";
       } else {
-        const account = await prisma.connectedAccount.findFirst({
-          where: { id: connectedAccountId, organizationId: user!.organizationId },
-          include: { integration: true },
-        });
-
-        if (!account || account.status !== "active") {
-          status = "failed";
-          errorMessage = "La cuenta seleccionada no tiene permisos vigentes de publicación.";
-        } else {
-          status = "published";
-          publishedAt = new Date();
-        }
+        status = "published";
+        publishedAt = new Date();
       }
     }
 
     const post = await prisma.socialPost.create({
       data: {
         organizationId: user!.organizationId,
-        connectedAccountId: connectedAccountId || null,
+        connectedAccountId: validatedAccountId,
         content: content.trim(),
-        platformsJson: JSON.stringify(platforms || ["instagram", "facebook"]),
-        mediaUrlsJson: mediaUrl ? JSON.stringify([mediaUrl]) : null,
+        platformsJson: JSON.stringify(Array.isArray(platforms) && platforms.length > 0 ? platforms : ["instagram", "facebook"]),
+        mediaUrlsJson: typeof mediaUrl === "string" && mediaUrl.trim() ? JSON.stringify([mediaUrl.trim()]) : null,
         scheduledFor: scheduledDate,
         publishedAt,
         status,
@@ -127,7 +141,7 @@ export async function PUT(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const { id, content, status, scheduledFor } = body;
 
-    if (!id) {
+    if (!id || typeof id !== "string") {
       return NextResponse.json({ success: false, error: "ID es obligatorio." }, { status: 400 });
     }
 
@@ -140,9 +154,24 @@ export async function PUT(req: NextRequest) {
     }
 
     const data: Prisma.SocialPostUpdateInput = {};
-    if (content) data.content = content.trim();
-    if (status) data.status = status;
-    if (scheduledFor) data.scheduledFor = new Date(scheduledFor);
+    if (typeof content === "string" && content.trim()) data.content = content.trim();
+    if (status !== undefined) {
+      if (typeof status !== "string" || !(POST_STATUSES as readonly string[]).includes(status)) {
+        return NextResponse.json({ success: false, error: "Estado de publicación no válido." }, { status: 400 });
+      }
+      data.status = status;
+    }
+    if (scheduledFor !== undefined) {
+      if (!scheduledFor) {
+        data.scheduledFor = null;
+      } else {
+        const parsedDate = new Date(scheduledFor);
+        if (isNaN(parsedDate.getTime())) {
+          return NextResponse.json({ success: false, error: "La fecha de programación no es válida." }, { status: 400 });
+        }
+        data.scheduledFor = parsedDate;
+      }
+    }
 
     const post = await prisma.socialPost.update({
       where: { id },

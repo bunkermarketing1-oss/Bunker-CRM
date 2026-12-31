@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireRole } from "@/lib/auth";
-import { clientBelongsToOrg, leadBelongsToOrg } from "@/lib/validation-helpers";
+import {
+  clientBelongsToOrg,
+  isUserAllowedInScope,
+  leadBelongsToOrg,
+  leadBelongsToScope,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+} from "@/lib/validation-helpers";
+import { TASK_PRIORITY, TASK_STATUS } from "@/lib/constants/crm";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +24,7 @@ export async function GET(req: NextRequest) {
     const clientId = searchParams.get("clientId");
     const leadId = searchParams.get("leadId");
 
-    const where: any = {};
+    const where: Prisma.TaskWhereInput = {};
 
     if (user!.isClientUser) {
       if (!user!.clientId) {
@@ -63,7 +72,7 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, tasks });
-  } catch (error: any) {
+  } catch (error) {
     console.error("GET /api/tasks error:", error);
     return NextResponse.json({ success: false, error: "Error al consultar tareas." }, { status: 500 });
   }
@@ -80,41 +89,70 @@ export async function POST(req: NextRequest) {
     if (!title || typeof title !== "string" || title.trim() === "") {
       return NextResponse.json({ success: false, error: "Título de la tarea es requerido." }, { status: 400 });
     }
+    if (title.trim().length > 200) {
+      return NextResponse.json({ success: false, error: "El título de la tarea no puede exceder 200 caracteres." }, { status: 400 });
+    }
 
-    let targetClientId = clientId;
+    const cleanPriority = priority ? String(priority) : TASK_PRIORITY.MEDIUM;
+    if (!(TASK_PRIORITIES as readonly string[]).includes(cleanPriority)) {
+      return NextResponse.json({ success: false, error: "La prioridad de la tarea no es válida." }, { status: 400 });
+    }
+
+    let parsedDueDate: Date | null = null;
+    if (dueDate) {
+      parsedDueDate = new Date(dueDate);
+      if (isNaN(parsedDueDate.getTime())) {
+        return NextResponse.json({ success: false, error: "La fecha límite no es válida." }, { status: 400 });
+      }
+    }
+
+    let targetClientId: string | null = typeof clientId === "string" && clientId.trim() ? clientId : null;
     if (user!.isClientUser) {
       if (!user!.clientId) {
         return NextResponse.json({ success: false, error: "Usuario cliente no tiene empresa asociada." }, { status: 403 });
       }
       targetClientId = user!.clientId;
-    } else if (clientId) {
-      const client = await prisma.client.findFirst({
-        where: { id: clientId, organizationId: user!.organizationId },
-      });
-      if (!client) {
+    } else if (targetClientId) {
+      if (!(await clientBelongsToOrg(user!.organizationId, targetClientId))) {
         return NextResponse.json({ success: false, error: "Cliente no pertenece a su organización." }, { status: 404 });
       }
     }
 
-    if (leadId) {
-      const lead = await prisma.lead.findFirst({
-        where: { id: leadId, organizationId: user!.organizationId },
-      });
-      if (!lead) {
-        return NextResponse.json({ success: false, error: "Prospecto no pertenece a su organización." }, { status: 404 });
+    const cleanLeadId = typeof leadId === "string" && leadId.trim() ? leadId : null;
+    if (cleanLeadId) {
+      const leadAllowed = await leadBelongsToScope(
+        user!.organizationId,
+        cleanLeadId,
+        user!.isClientUser ? user!.clientId : null
+      );
+      if (!leadAllowed) {
+        return NextResponse.json({ success: false, error: "Prospecto no encontrado en su espacio de trabajo." }, { status: 404 });
       }
+    }
+
+    let assignedUserId = user!.id;
+    if (typeof userId === "string" && userId.trim()) {
+      const userAllowed = await isUserAllowedInScope(
+        user!.organizationId,
+        userId,
+        user!.isClientUser ? user!.clientId : null
+      );
+      if (!userAllowed) {
+        return NextResponse.json({ success: false, error: "El usuario asignado no pertenece a su equipo." }, { status: 400 });
+      }
+      assignedUserId = userId;
     }
 
     const task = await prisma.task.create({
       data: {
         title: title.trim(),
-        description: description?.trim() || null,
-        dueDate: dueDate ? new Date(dueDate) : null,
-        priority: priority || "medium",
-        status: "pending",
-        clientId: targetClientId || null,
-        leadId: leadId || null,
-        userId: userId || user!.id,
+        description: typeof description === "string" ? description.trim() || null : null,
+        dueDate: parsedDueDate,
+        priority: cleanPriority,
+        status: TASK_STATUS.PENDING,
+        clientId: targetClientId,
+        leadId: cleanLeadId,
+        userId: assignedUserId,
       },
       include: {
         user: { select: { id: true, name: true } },
@@ -124,7 +162,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, task }, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("POST /api/tasks error:", error);
     return NextResponse.json({ success: false, error: "Error al registrar tarea." }, { status: 500 });
   }
@@ -164,14 +202,37 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const data: any = {};
-    if (status) {
+    const data: Prisma.TaskUpdateInput = {};
+    if (status !== undefined) {
+      if (typeof status !== "string" || !(TASK_STATUSES as readonly string[]).includes(status)) {
+        return NextResponse.json({ success: false, error: "El estado de la tarea no es válido." }, { status: 400 });
+      }
       data.status = status;
-      data.completedAt = status === "completed" ? new Date() : null;
+      data.completedAt = status === TASK_STATUS.COMPLETED ? new Date() : null;
     }
-    if (title) data.title = title.trim();
-    if (priority) data.priority = priority;
-    if (dueDate) data.dueDate = new Date(dueDate);
+    if (title !== undefined) {
+      if (typeof title !== "string" || !title.trim()) {
+        return NextResponse.json({ success: false, error: "El título de la tarea no puede quedar vacío." }, { status: 400 });
+      }
+      data.title = title.trim();
+    }
+    if (priority !== undefined) {
+      if (typeof priority !== "string" || !(TASK_PRIORITIES as readonly string[]).includes(priority)) {
+        return NextResponse.json({ success: false, error: "La prioridad no es válida." }, { status: 400 });
+      }
+      data.priority = priority;
+    }
+    if (dueDate !== undefined) {
+      if (!dueDate) {
+        data.dueDate = null;
+      } else {
+        const parsedDate = new Date(dueDate);
+        if (isNaN(parsedDate.getTime())) {
+          return NextResponse.json({ success: false, error: "La fecha límite no es válida." }, { status: 400 });
+        }
+        data.dueDate = parsedDate;
+      }
+    }
 
     const task = await prisma.task.update({
       where: { id },
@@ -179,7 +240,7 @@ export async function PUT(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, task });
-  } catch (error: any) {
+  } catch (error) {
     console.error("PUT /api/tasks error:", error);
     return NextResponse.json({ success: false, error: "Error al actualizar tarea." }, { status: 500 });
   }
@@ -224,7 +285,7 @@ export async function DELETE(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, task });
-  } catch (error: any) {
+  } catch (error) {
     console.error("DELETE /api/tasks error:", error);
     return NextResponse.json({ success: false, error: "Error al eliminar tarea." }, { status: 500 });
   }
