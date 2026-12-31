@@ -59,6 +59,56 @@ export const CAMPAIGN_STATUS = {
 } as const;
 export type CampaignStatus = ValueOf<typeof CAMPAIGN_STATUS>;
 
+/** Estados efectivos que devuelve Meta Marketing API por anuncio (normalizados a minúsculas). */
+export const META_AD_EFFECTIVE_STATUS = {
+  ACTIVE: "active",
+  PAUSED: "paused",
+  CAMPAIGN_PAUSED: "campaign_paused",
+  ADSET_PAUSED: "adset_paused",
+  ARCHIVED: "archived",
+  DELETED: "deleted",
+  IN_PROCESS: "in_process",
+  PENDING_REVIEW: "pending_review",
+  WITH_ISSUES: "with_issues",
+  DISAPPROVED: "disapproved",
+} as const;
+export type MetaAdEffectiveStatus = ValueOf<typeof META_AD_EFFECTIVE_STATUS>;
+
+export const META_AD_STATUS_LABEL: Record<MetaAdEffectiveStatus, string> = {
+  [META_AD_EFFECTIVE_STATUS.ACTIVE]: "Activo",
+  [META_AD_EFFECTIVE_STATUS.PAUSED]: "Pausado",
+  [META_AD_EFFECTIVE_STATUS.CAMPAIGN_PAUSED]: "Campaña pausada",
+  [META_AD_EFFECTIVE_STATUS.ADSET_PAUSED]: "Conjunto pausado",
+  [META_AD_EFFECTIVE_STATUS.ARCHIVED]: "Archivado",
+  [META_AD_EFFECTIVE_STATUS.DELETED]: "Eliminado",
+  [META_AD_EFFECTIVE_STATUS.IN_PROCESS]: "En revisión",
+  [META_AD_EFFECTIVE_STATUS.PENDING_REVIEW]: "Pendiente de revisión",
+  [META_AD_EFFECTIVE_STATUS.WITH_ISSUES]: "Con problemas",
+  [META_AD_EFFECTIVE_STATUS.DISAPPROVED]: "Rechazado",
+};
+
+/** Traducciones amigables para los botones CTA más comunes de Meta Ads. */
+export const META_AD_CTA_LABEL: Record<string, string> = {
+  SIGN_UP: "Registrarse",
+  LEARN_MORE: "Más información",
+  SEND_WHATSAPP_MESSAGE: "Mensaje por WhatsApp",
+  WHATSAPP_MESSAGE: "Mensaje por WhatsApp",
+  SEND_MESSAGE: "Enviar mensaje",
+  MESSAGE_PAGE: "Enviar mensaje",
+  SHOP_NOW: "Comprar ahora",
+  BOOK_TRAVEL: "Reservar",
+  BOOK_NOW: "Reservar ahora",
+  APPLY_NOW: "Postularse",
+  CONTACT_US: "Contáctanos",
+  GET_QUOTE: "Cotizar",
+  GET_OFFER: "Obtener oferta",
+  SUBSCRIBE: "Suscribirse",
+  DOWNLOAD: "Descargar",
+  WATCH_MORE: "Ver más",
+  CALL_NOW: "Llamar ahora",
+  ORDER_NOW: "Pedir ahora",
+};
+
 export const META_LEAD_EVENT_STATUS = {
   RECEIVED: "received",
   PROCESSED: "processed",

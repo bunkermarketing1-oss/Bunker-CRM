@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireManager } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
 import { countMetaConversions, META_GRAPH_VERSION } from "@/lib/integrations/meta";
+import { META_AD_EFFECTIVE_STATUS, META_GRAPH_TIMEOUT_MS } from "@/lib/constants/integrations";
 import { publicErrorMessage } from "@/lib/public-error";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +52,10 @@ interface MetaAdNode {
   name: string;
   status?: string;
   effective_status?: string;
+  adset?: {
+    id?: string;
+    name?: string;
+  };
   creative?: MetaAdCreative;
   insights?: {
     data?: MetaInsight[];
@@ -111,6 +116,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
           name: campaign.name,
           platform: campaign.platform,
           status: campaign.status,
+          currency: campaign.currency,
           budget: campaign.budget,
           spent: campaign.spent,
           conversions: campaign.conversions,
@@ -121,22 +127,32 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
 
     const token = decryptSecret(campaign.connectedAccount.accessTokenEnc);
 
-    // Consulta los anuncios y creativos asociados a la campaña en Meta Marketing API
+    // Consulta los anuncios, su conjunto (adset) y métricas históricas acumuladas (`date_preset(maximum)`).
+    // Sin `date_preset(maximum)`, Meta solo devuelve los últimos 30 días y las campañas pausadas salen en $0.
     const fields = [
       "id",
       "name",
       "status",
       "effective_status",
+      "adset{id,name}",
       "creative{id,name,title,body,image_url,thumbnail_url,video_id,call_to_action_type,object_story_spec,effective_object_story_id}",
-      "insights{spend,impressions,reach,clicks,actions}",
+      "insights.date_preset(maximum){spend,impressions,reach,clicks,actions}",
     ].join(",");
 
     const metaRes = await fetch(
-      `https://graph.facebook.com/${META_GRAPH_VERSION}/${campaign.externalId}/ads?fields=${fields}&limit=50&access_token=${token}`,
-      { cache: "no-store", signal: AbortSignal.timeout(12000) }
+      `https://graph.facebook.com/${META_GRAPH_VERSION}/${campaign.externalId}/ads?fields=${encodeURIComponent(fields)}&limit=50&access_token=${encodeURIComponent(token)}`,
+      { cache: "no-store", signal: AbortSignal.timeout(META_GRAPH_TIMEOUT_MS) }
     );
 
     const metaJson = await metaRes.json().catch(() => ({}));
+    if (!metaRes.ok || metaJson?.error) {
+      const metaCode = metaJson?.error?.code;
+      const errorMsg =
+        metaCode === 190
+          ? "La sesión de Meta venció para esta cuenta publicitaria. Reconéctala en Conexiones."
+          : "No pudimos consultar los anuncios en Meta en este momento. Intenta de nuevo en unos segundos.";
+      return NextResponse.json({ success: false, error: errorMsg }, { status: 502 });
+    }
     const rawAds: MetaAdNode[] = Array.isArray(metaJson?.data) ? metaJson.data : [];
 
     // Consultar información y URLs de reproducción para creativos de video
@@ -251,7 +267,9 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
       return {
         id: ad.id,
         name: ad.name,
-        status: (ad.effective_status || ad.status || "ACTIVE").toLowerCase(),
+        adsetId: ad.adset?.id || null,
+        adsetName: ad.adset?.name || null,
+        status: (ad.effective_status || ad.status || META_AD_EFFECTIVE_STATUS.ACTIVE).toLowerCase(),
         headline,
         body,
         imageUrl,
@@ -270,6 +288,9 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
       };
     });
 
+    // Ordenar primero los anuncios con mayor inversión/entrega real para facilitar lectura
+    ads.sort((a, b) => b.spend - a.spend || b.impressions - a.impressions || b.clicks - a.clicks);
+
     return NextResponse.json({
       success: true,
       campaign: {
@@ -277,6 +298,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
         name: campaign.name,
         platform: campaign.platform,
         status: campaign.status,
+        currency: campaign.currency,
         budget: campaign.budget,
         spent: campaign.spent,
         conversions: campaign.conversions,

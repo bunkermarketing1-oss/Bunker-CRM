@@ -1,6 +1,8 @@
 export interface CampaignAdCreative {
   id: string;
   name: string;
+  adsetId?: string | null;
+  adsetName?: string | null;
   status: string;
   headline: string;
   body: string;
@@ -26,6 +28,7 @@ export interface CampaignAdsResponse {
     name: string;
     platform: string;
     status: string;
+    currency?: string | null;
     budget: number | null;
     spent: number;
     conversions: number;

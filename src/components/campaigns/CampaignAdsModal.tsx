@@ -13,8 +13,15 @@ import {
   AlertCircle,
   RefreshCw,
   Sparkles,
+  Layers,
 } from "lucide-react";
 import { CampaignAdCreative, CampaignAdsResponse } from "@/types/campaigns";
+import {
+  META_AD_CTA_LABEL,
+  META_AD_EFFECTIVE_STATUS,
+  META_AD_STATUS_LABEL,
+  type MetaAdEffectiveStatus,
+} from "@/lib/constants/integrations";
 import SocialNetworkIcon from "@/components/common/SocialNetworkIcon";
 
 interface CampaignAdsModalProps {
@@ -25,16 +32,47 @@ interface CampaignAdsModalProps {
   onClose: () => void;
 }
 
-function fmtMoney(n: number) {
-  return new Intl.NumberFormat("es-CO", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 2,
-  }).format(n);
+function fmtMoney(n: number, currency: string | null) {
+  const code = currency || "USD";
+  try {
+    return new Intl.NumberFormat("es-CO", {
+      style: "currency",
+      currency: code,
+      maximumFractionDigits: 2,
+    }).format(n);
+  } catch {
+    return new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(n);
+  }
 }
 
 function fmtNumber(n: number) {
   return new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 }).format(n);
+}
+
+function getAdStatusMeta(status: string): { label: string; cls: string } {
+  const normalized = status.toLowerCase() as MetaAdEffectiveStatus;
+  const label = META_AD_STATUS_LABEL[normalized] || status.replace(/_/g, " ");
+
+  if (normalized === META_AD_EFFECTIVE_STATUS.ACTIVE) {
+    return { label, cls: "bg-emerald-50 text-emerald-700 border-emerald-200" };
+  }
+  if (
+    normalized === META_AD_EFFECTIVE_STATUS.DISAPPROVED ||
+    normalized === META_AD_EFFECTIVE_STATUS.WITH_ISSUES
+  ) {
+    return { label, cls: "bg-rose-50 text-rose-700 border-rose-200" };
+  }
+  if (
+    normalized === META_AD_EFFECTIVE_STATUS.IN_PROCESS ||
+    normalized === META_AD_EFFECTIVE_STATUS.PENDING_REVIEW
+  ) {
+    return { label, cls: "bg-amber-50 text-amber-800 border-amber-200" };
+  }
+  return { label, cls: "bg-zinc-100 text-zinc-600 border-zinc-200" };
+}
+
+function formatCtaLabel(cta: string): string {
+  return META_AD_CTA_LABEL[cta.toUpperCase()] || cta.replace(/_/g, " ");
 }
 
 export default function CampaignAdsModal({
@@ -47,6 +85,7 @@ export default function CampaignAdsModal({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [ads, setAds] = useState<CampaignAdCreative[]>([]);
+  const [currency, setCurrency] = useState<string | null>(null);
   const [expandedBodies, setExpandedBodies] = useState<Record<string, boolean>>({});
   const [playingAdId, setPlayingAdId] = useState<string | null>(null);
 
@@ -63,6 +102,7 @@ export default function CampaignAdsModal({
         if (!isMounted) return;
         if (json.success && json.ads) {
           setAds(json.ads);
+          setCurrency(json.campaign?.currency ?? null);
         } else {
           setError(json.error || "No fue posible cargar los anuncios.");
         }
@@ -104,25 +144,25 @@ export default function CampaignAdsModal({
         aria-label="Detalle de Anuncios y Creativos"
       >
         {/* Header Modal */}
-        <div className="flex items-start justify-between gap-4 p-5 sm:p-6 border-b border-[#EAECF0] bg-gradient-to-r from-[#F8F9FA] to-white">
-          <div className="space-y-1">
+        <div className="flex items-start justify-between gap-3 p-4 sm:p-6 border-b border-[#EAECF0] bg-gradient-to-r from-[#F8F9FA] to-white">
+          <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2">
               <SocialNetworkIcon provider={platform} size="sm" className="shrink-0" />
-              <span className="text-[11px] font-semibold tracking-wider uppercase text-[#667085]">
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-[#667085] truncate">
                 {accountName ? `${accountName} · ` : ""}Creativos de Campaña
               </span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#101828] tracking-tight">
+            <h2 className="text-base sm:text-2xl font-bold text-[#101828] tracking-tight break-words">
               {campaignName}
             </h2>
             <p className="text-xs text-[#475467]">
-              Visualiza en tiempo real los anuncios, imágenes, videos y textos persuasivos configurados en Meta.
+              Anuncios, conjuntos y métricas históricas acumuladas directamente desde Meta.
             </p>
           </div>
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl text-[#667085] hover:text-[#101828] hover:bg-[#EAECF0] transition-colors"
+            className="p-2 rounded-xl text-[#667085] hover:text-[#101828] hover:bg-[#EAECF0] transition-colors shrink-0"
             aria-label="Cerrar modal"
           >
             <X className="w-5 h-5" />
@@ -130,7 +170,7 @@ export default function CampaignAdsModal({
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-[#F8F9FA]/40">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-[#F8F9FA]/40">
           {loading && (
             <div className="py-16 flex flex-col items-center justify-center space-y-3 text-[#667085]">
               <RefreshCw className="w-8 h-8 animate-spin text-amber-500" />
@@ -167,16 +207,16 @@ export default function CampaignAdsModal({
 
           {!loading && !error && ads.length > 0 && (
             <>
-              <div className="flex items-center justify-between text-xs text-[#667085]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#667085]">
                 <span>
-                  Mostrando <strong>{ads.length}</strong> anuncio(s) detectado(s) en esta campaña
+                  Mostrando <strong>{ads.length}</strong> anuncio{ads.length === 1 ? "" : "s"} (ordenados por inversión histórica)
                 </span>
-                <span className="hidden sm:inline">
-                  Haz clic en el enlace para abrir el destino del anuncio
+                <span className="text-[11px] text-[#667085]">
+                  Cifras acumuladas totales del anuncio en Meta
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
                 {ads.map((ad) => {
                   const isExpanded = Boolean(expandedBodies[ad.id]);
                   const hasLongBody = ad.body.length > 180;
@@ -185,7 +225,7 @@ export default function CampaignAdsModal({
                       ? `${ad.body.slice(0, 180)}...`
                       : ad.body;
 
-                  const isActive = ad.status === "active";
+                  const statusMeta = getAdStatusMeta(ad.status);
 
                   return (
                     <div
@@ -193,55 +233,64 @@ export default function CampaignAdsModal({
                       className="bg-white rounded-2xl border border-[#EAECF0] shadow-sm hover:shadow-md transition-shadow flex flex-col overflow-hidden"
                     >
                       {/* Top bar of ad */}
-                      <div className="p-4 border-b border-[#F0EFEA] flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <h4 className="text-xs font-semibold text-[#101828] truncate" title={ad.name}>
-                            {ad.name}
-                          </h4>
-                          <span className="text-[10px] text-[#667085] tabular-nums">
-                            ID: {ad.id}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span
-                            className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${
-                              isActive
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-zinc-100 text-zinc-600 border-zinc-200"
-                            }`}
-                          >
-                            {isActive ? "Activo" : ad.status.toUpperCase()}
-                          </span>
-                          {ad.isVideo ? (
-                            <button
-                              type="button"
-                              onClick={() => setPlayingAdId(playingAdId === ad.id ? null : ad.id)}
-                              className={`flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border transition-colors cursor-pointer ${
-                                playingAdId === ad.id
-                                  ? "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"
-                                  : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
-                              }`}
-                              title={playingAdId === ad.id ? "Detener reproducción" : "Reproducir video"}
-                            >
-                              {playingAdId === ad.id ? (
-                                <>
-                                  <X className="w-2.5 h-2.5" />
-                                  Detener
-                                </>
-                              ) : (
-                                <>
-                                  <Play className="w-2.5 h-2.5 text-amber-600 fill-amber-600" />
-                                  Reproducir Video
-                                </>
-                              )}
-                            </button>
-                          ) : (
-                            <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F8F9FA] text-[#475467] border border-[#EAECF0]">
-                              <ImageIcon className="w-2.5 h-2.5 text-amber-600" />
-                              Imagen
+                      <div className="p-4 border-b border-[#F0EFEA] space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="text-xs font-semibold text-[#101828] truncate" title={ad.name}>
+                              {ad.name}
+                            </h4>
+                            <span className="text-[10px] text-[#667085] tabular-nums">
+                              ID: {ad.id}
                             </span>
-                          )}
+                          </div>
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                            <span
+                              className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${statusMeta.cls}`}
+                            >
+                              {statusMeta.label}
+                            </span>
+                            {ad.isVideo ? (
+                              <button
+                                type="button"
+                                onClick={() => setPlayingAdId(playingAdId === ad.id ? null : ad.id)}
+                                className={`flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border transition-colors cursor-pointer ${
+                                  playingAdId === ad.id
+                                    ? "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"
+                                    : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                                }`}
+                                title={playingAdId === ad.id ? "Detener reproducción" : "Reproducir video"}
+                              >
+                                {playingAdId === ad.id ? (
+                                  <>
+                                    <X className="w-2.5 h-2.5" />
+                                    Detener
+                                  </>
+                                ) : (
+                                  <>
+                                    <Play className="w-2.5 h-2.5 text-amber-600 fill-amber-600" />
+                                    Video
+                                  </>
+                                )}
+                              </button>
+                            ) : (
+                              <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F8F9FA] text-[#475467] border border-[#EAECF0]">
+                                <ImageIcon className="w-2.5 h-2.5 text-amber-600" />
+                                Imagen
+                              </span>
+                            )}
+                          </div>
                         </div>
+
+                        {ad.adsetName && (
+                          <div
+                            className="flex items-center gap-1.5 text-[11px] text-[#475467] bg-[#F8F9FA] border border-[#EAECF0] rounded-lg px-2.5 py-1 min-w-0"
+                            title={`Conjunto de anuncios: ${ad.adsetName}`}
+                          >
+                            <Layers className="w-3 h-3 text-[#667085] shrink-0" />
+                            <span className="text-[#667085] shrink-0">Conjunto:</span>
+                            <span className="font-medium text-[#101828] truncate">{ad.adsetName}</span>
+                          </div>
+                        )}
                       </div>
 
                       {/* Visual Media Showcase */}
@@ -352,10 +401,10 @@ export default function CampaignAdsModal({
                         </div>
 
                         {/* Call To Action Button (Simulating Meta ad CTA) */}
-                        <div className="pt-2 flex items-center justify-between gap-3 border-t border-[#F0EFEA]">
+                        <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#F0EFEA]">
                           {ad.callToAction ? (
                             <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F8F9FA] border border-[#EAECF0] text-xs font-semibold text-[#101828]">
-                              {ad.callToAction.replace(/_/g, " ")}
+                              {formatCtaLabel(ad.callToAction)}
                             </span>
                           ) : (
                             <span className="text-[11px] text-[#667085] italic">Sin botón CTA</span>
@@ -381,15 +430,15 @@ export default function CampaignAdsModal({
                           <div className="text-[#667085] flex items-center justify-center gap-0.5">
                             <DollarSign className="w-3 h-3 text-amber-500" /> Gasto
                           </div>
-                          <div className="font-semibold text-[#101828] mt-0.5">
-                            {fmtMoney(ad.spend)}
+                          <div className="font-semibold text-[#101828] mt-0.5 tabular-nums">
+                            {fmtMoney(ad.spend, currency)}
                           </div>
                         </div>
                         <div>
                           <div className="text-[#667085] flex items-center justify-center gap-0.5">
                             <Eye className="w-3 h-3 text-blue-500" /> Impr.
                           </div>
-                          <div className="font-semibold text-[#101828] mt-0.5">
+                          <div className="font-semibold text-[#101828] mt-0.5 tabular-nums">
                             {fmtNumber(ad.impressions)}
                           </div>
                         </div>
@@ -397,7 +446,7 @@ export default function CampaignAdsModal({
                           <div className="text-[#667085] flex items-center justify-center gap-0.5">
                             <MousePointer className="w-3 h-3 text-emerald-500" /> Clics
                           </div>
-                          <div className="font-semibold text-[#101828] mt-0.5">
+                          <div className="font-semibold text-[#101828] mt-0.5 tabular-nums">
                             {fmtNumber(ad.clicks)}
                           </div>
                         </div>
@@ -405,7 +454,7 @@ export default function CampaignAdsModal({
                           <div className="text-[#667085] flex items-center justify-center gap-0.5">
                             <Users className="w-3 h-3 text-amber-600" /> Leads
                           </div>
-                          <div className="font-semibold text-[#101828] mt-0.5">
+                          <div className="font-semibold text-[#101828] mt-0.5 tabular-nums">
                             {fmtNumber(ad.leads)}
                           </div>
                         </div>
@@ -419,9 +468,9 @@ export default function CampaignAdsModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 px-6 border-t border-[#EAECF0] bg-white flex items-center justify-between">
+        <div className="p-4 sm:px-6 border-t border-[#EAECF0] bg-white flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs text-[#667085]">
-            Datos sincronizados directamente desde Meta Marketing API.
+            Datos históricos consultados directamente en Meta Marketing API.
           </span>
           <button
             onClick={onClose}
