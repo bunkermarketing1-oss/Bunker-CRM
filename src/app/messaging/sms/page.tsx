@@ -20,7 +20,9 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useActiveClientId } from "@/hooks/useActiveClientId";
 import { useClientOptions } from "@/hooks/useClientOptions";
+import { useCallableLeads, type CallableLead } from "@/hooks/useCallableLeads";
 import { BulkSmsPanel } from "@/components/messaging/BulkSmsPanel";
+import { LeadPhonePicker } from "@/components/messaging/LeadPhonePicker";
 import {
   MESSAGE_DIRECTION,
   MESSAGE_GENERATED_BY,
@@ -39,13 +41,6 @@ interface MessageItem {
   generatedBy?: string | null;
   client?: { id: string; name: string } | null;
   lead?: { id: string; name: string; phone?: string | null } | null;
-}
-
-interface LeadOption {
-  id: string;
-  name: string;
-  phone: string | null;
-  clientId: string | null;
 }
 
 export default function SmsMessagingPage() {
@@ -86,39 +81,17 @@ function SmsMessagingPageContent() {
         setSelectedClientId(paramClientId);
       }
     }
-  }, [paramClientId]);
-  const [leads, setLeads] = useState<LeadOption[]>([]);
+    setSelectedLeadId("");
+    setPhone("");
+  }, [paramClientId, activeClientId]);
+  const targetLeadClient = user?.isClientUser ? user.clientId : selectedClientId || "all";
+  const leads = useCallableLeads(targetLeadClient);
   const [selectedLeadId, setSelectedLeadId] = useState<string>("");
   const [phone, setPhone] = useState("");
   const [messageText, setMessageText] = useState("");
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
-
-  // Cargar leads para el selector
-  useEffect(() => {
-    const fetchLeads = async () => {
-      try {
-        const targetClient = user?.isClientUser ? user.clientId : selectedClientId;
-        const url = targetClient ? `/api/leads?hasPhone=true&clientId=${targetClient}` : "/api/leads?hasPhone=true";
-        const res = await fetch(url);
-        const data = await res.json();
-        if (data.success && Array.isArray(data.leads)) {
-          setLeads(
-            data.leads.map((l: { id: string; name: string; phone?: string | null; clientId?: string | null }) => ({
-              id: l.id,
-              name: l.name,
-              phone: l.phone ?? null,
-              clientId: l.clientId ?? null,
-            }))
-          );
-        }
-      } catch (err) {
-        console.error("Error cargando leads:", err);
-      }
-    };
-    fetchLeads();
-  }, [user, selectedClientId]);
 
   // Cargar historial de SMS
   const fetchHistory = useCallback(async () => {
@@ -148,16 +121,23 @@ function SmsMessagingPageContent() {
     fetchHistory();
   }, [fetchHistory]);
 
-  // Manejar selección de lead en el formulario
-  const handleSelectLead = (leadId: string) => {
-    setSelectedLeadId(leadId);
-    if (!leadId) return;
-    const found = leads.find((l) => l.id === leadId);
-    if (found?.phone) {
-      setPhone(found.phone);
+  // Manejar selección de lead en el buscador
+  const handleSelectLead = (lead: CallableLead | null) => {
+    if (!lead) {
+      const previous = leads.find((l) => l.id === selectedLeadId);
+      setSelectedLeadId("");
+      if (previous && phone.trim() === previous.phone) {
+        setPhone("");
+      }
+      return;
     }
-    if (found?.clientId && !selectedClientId) {
-      setSelectedClientId(found.clientId);
+
+    setSelectedLeadId(lead.id);
+    if (lead.phone) {
+      setPhone(lead.phone);
+    }
+    if (lead.clientId && !selectedClientId) {
+      setSelectedClientId(lead.clientId);
     }
   };
 
@@ -314,7 +294,7 @@ function SmsMessagingPageContent() {
 
             <div className="space-y-3">
               {/* Selección de cliente (para admin; con marca activa no se ofrece otra) */}
-              {isAdmin && clients.length > 1 && (
+              {isAdmin && !activeClientId && clients.length > 1 && (
                 <div>
                   <label className="block text-xs font-medium text-[#4D4C48] mb-1">Empresa / Cliente</label>
                   <select
@@ -335,22 +315,13 @@ function SmsMessagingPageContent() {
                 </div>
               )}
 
-              {/* Selección de Lead */}
-              <div>
-                <label className="block text-xs font-medium text-[#4D4C48] mb-1">Prospecto Asociado</label>
-                <select
-                  value={selectedLeadId}
-                  onChange={(e) => handleSelectLead(e.target.value)}
-                  className="w-full bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl px-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757]"
-                >
-                  <option value="">Ingresar número a mano o elegir prospecto...</option>
-                  {leads.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name} {l.phone ? `(${l.phone})` : "— sin teléfono"}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {/* Buscador de Prospecto (igual que en Central Telefónica) */}
+              <LeadPhonePicker
+                leads={leads}
+                selectedLeadId={selectedLeadId}
+                onSelect={handleSelectLead}
+                showClientName={isAdmin && !activeClientId && !selectedClientId}
+              />
 
               {/* Teléfono */}
               <div>
@@ -364,7 +335,16 @@ function SmsMessagingPageContent() {
                     required
                     placeholder="+1 469 123 4567 o +57 300 123 4567"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => {
+                      const nextPhone = e.target.value;
+                      setPhone(nextPhone);
+                      if (selectedLeadId) {
+                        const current = leads.find((l) => l.id === selectedLeadId);
+                        if (current && nextPhone.trim() !== current.phone) {
+                          setSelectedLeadId("");
+                        }
+                      }
+                    }}
                     className="w-full bg-[#FAF9F5] border border-[#E8E6DF] rounded-xl pl-9 pr-3 py-2 text-xs text-[#1F1E1D] focus:outline-none focus:border-[#D97757] tabular-nums"
                   />
                 </div>

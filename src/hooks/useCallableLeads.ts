@@ -8,6 +8,7 @@ export interface CallableLead {
   companyName?: string | null;
   phone: string;
   source: string;
+  clientId?: string | null;
   clientName?: string | null;
   status?: string | null;
 }
@@ -20,6 +21,7 @@ interface RawLead {
   normalizedPhone?: string | null;
   source?: string | null;
   status?: string | null;
+  clientId?: string | null;
   client?: { id: string; name: string } | null;
 }
 
@@ -47,6 +49,7 @@ export function useCallableLeads(clientId?: string | null): CallableLead[] {
             companyName: l.companyName || null,
             phone: (l.normalizedPhone || l.phone)!.trim(),
             source: (l.source || "general").toLowerCase(),
+            clientId: l.clientId ?? l.client?.id ?? null,
             clientName: l.client?.name || null,
             status: l.status || null,
           }));
