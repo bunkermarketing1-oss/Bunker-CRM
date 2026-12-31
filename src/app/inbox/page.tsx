@@ -410,9 +410,9 @@ function UnifiedInboxPageContent() {
     prevWaitingCountRef.current = waitingCount;
 
     if (waitingCount > 0) {
-      document.title = `(${waitingCount}) ⏱️ ¡Mensajes pendientes! • Bunker CRM`;
+      document.title = `(${waitingCount}) Bunker App`;
     } else {
-      document.title = "Bandeja de Entrada • Bunker CRM";
+      document.title = "Bunker App";
     }
   }, [conversations, soundEnabled]);
 

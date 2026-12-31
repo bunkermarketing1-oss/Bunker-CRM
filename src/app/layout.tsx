@@ -10,6 +10,7 @@ import { LanguageProvider } from "@/context/LanguageContext";
 import { ROUTES } from "@/lib/constants/routes";
 import { inter } from "@/lib/fonts";
 import { useReloadOnStaleBuild } from "@/hooks/useReloadOnStaleBuild";
+import { useRegisterPwa } from "@/hooks/useRegisterPwa";
 
 export default function RootLayout({
   children,
@@ -18,6 +19,7 @@ export default function RootLayout({
 }) {
   const pathname = usePathname();
   useReloadOnStaleBuild();
+  useRegisterPwa();
   const isStandalonePage =
     pathname === ROUTES.LOGIN ||
     pathname === ROUTES.PRIVACY ||
@@ -34,12 +36,21 @@ export default function RootLayout({
   return (
     <html lang="es" className={inter.variable}>
       <head>
-        <title>Bunker Agency — CRM Híbrido con Automatización e IA</title>
+        <title>Bunker App</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta
           name="description"
-          content="Plataforma empresarial de Bunker Marketing para gestión comercial, pipeline, marketing multicanal e inteligencia artificial."
+          content="Bunker App — CRM comercial, bandeja omnicanal, llamadas y automatización."
         />
-        <link rel="icon" href="/bunker-logo.png" />
+        <meta name="application-name" content="Bunker App" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="Bunker App" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="theme-color" content="#FACC15" />
+        <link rel="manifest" href="/manifest.json" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+        <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
       </head>
       <body className="bg-[#ECEEF2] text-[#121417] min-h-screen">
         <ThemeProvider>

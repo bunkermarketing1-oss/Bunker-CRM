@@ -1,0 +1,25 @@
+{
+  "name": "Bunker App",
+  "short_name": "Bunker App",
+  "description": "CRM y bandeja omnicanal de Bunker",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FACC15",
+  "theme_color": "#FACC15",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
