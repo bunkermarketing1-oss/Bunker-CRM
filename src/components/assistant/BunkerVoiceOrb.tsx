@@ -7,13 +7,14 @@ export type BunkerOrbMode = "idle" | "listening" | "thinking" | "speaking";
 
 interface BunkerVoiceOrbProps {
   mode?: BunkerOrbMode;
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
   /** Muestra ícono de micrófono o destello en el centro según el contexto. */
   centerIcon?: "mic" | "sparkles" | "waves";
   className?: string;
 }
 
 const SIZE_MAP = {
+  xs: "w-9 h-9",
   sm: "w-14 h-14",
   md: "w-20 h-20",
   lg: "w-28 h-28",
@@ -98,16 +99,28 @@ export function BunkerVoiceOrb({
                 <span
                   key={i}
                   style={{ animationDelay: BAR_DELAYS[i] }}
-                  className={`w-[3px] rounded-full bg-white/95 transition-all ${
-                    size === "sm" ? (i === 2 ? "h-4" : i === 1 || i === 3 ? "h-3" : "h-2") : h
+                  className={`w-[2.5px] rounded-full bg-white/95 transition-all ${
+                    size === "xs"
+                      ? i === 2
+                        ? "h-3"
+                        : i === 1 || i === 3
+                        ? "h-2"
+                        : "h-1.5"
+                      : size === "sm"
+                      ? i === 2
+                        ? "h-4"
+                        : i === 1 || i === 3
+                        ? "h-3"
+                        : "h-2"
+                      : h
                   } ${mode === "listening" || mode === "speaking" || mode === "thinking" ? "bunker-eq-bar" : "opacity-90"}`}
                 />
               ))}
             </span>
           ) : centerIcon === "mic" ? (
-            <Mic className={size === "sm" ? "w-5 h-5" : "w-7 h-7"} />
+            <Mic className={size === "xs" ? "w-4 h-4" : size === "sm" ? "w-5 h-5" : "w-7 h-7"} />
           ) : (
-            <Sparkles className={size === "sm" ? "w-5 h-5" : "w-7 h-7"} />
+            <Sparkles className={size === "xs" ? "w-4 h-4" : size === "sm" ? "w-5 h-5" : "w-7 h-7"} />
           )}
         </span>
       </span>

@@ -3,12 +3,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
-  Building2,
   CheckCircle2,
-  Database,
   Loader2,
   Mic,
-  MicOff,
   RotateCcw,
   Send,
   Square,
@@ -19,7 +16,6 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useAssistantVoice } from "@/hooks/useAssistantVoice";
 import { useBunkerAssistant } from "@/hooks/useBunkerAssistant";
-import { AI_PROVIDER } from "@/lib/constants/ai-assistant";
 import type { AssistantExecutedAction } from "@/types/bunker-assistant";
 import { BunkerVoiceOrb, type BunkerOrbMode } from "@/components/assistant/BunkerVoiceOrb";
 
@@ -31,21 +27,18 @@ interface AiAssistantModalProps {
   onMutated?: () => void;
 }
 
-const BASE_SUGGESTIONS = [
-  "Dame un resumen del CRM hoy",
-  "¿Qué tareas y citas tengo pendientes?",
-  "Regístrame un nuevo cliente potencial",
-  "Últimos mensajes sin responder",
-  "¿Cómo va mi pipeline?",
-];
+const QUICK_ACTIONS = [
+  { label: "Resumen de hoy", prompt: "Dame un resumen rápido del CRM hoy" },
+  { label: "Tareas y citas", prompt: "¿Qué tareas pendientes y citas próximas tengo?" },
+  { label: "Nuevo prospecto", prompt: "Quiero registrar un nuevo cliente potencial" },
+  { label: "Mensajes recientes", prompt: "Muéstrame los últimos mensajes entrantes" },
+] as const;
 
-const MANAGER_EXTRA_SUGGESTION = "Resumen de campañas con inversión y leads";
-
-/** Renderiza texto con negritas `**...**` y saltos de línea sin HTML inseguro. */
+/** Renderiza negritas `**...**` y saltos de línea sin HTML inseguro. */
 function FormattedAssistantText({ text }: { text: string }) {
   const lines = text.split("\n");
   return (
-    <div className="space-y-1.5 text-xs sm:text-[13px] leading-relaxed text-emerald-50/95">
+    <div className="space-y-1 text-xs leading-relaxed text-[#1F2937] dark:text-emerald-50/95">
       {lines.map((line, idx) => {
         if (!line.trim()) return <div key={idx} className="h-1" />;
         const segments = line.split(/(\*\*[^*]+\*\*)/g);
@@ -53,7 +46,7 @@ function FormattedAssistantText({ text }: { text: string }) {
           <p key={idx} className="whitespace-pre-wrap break-words">
             {segments.map((seg, sIdx) =>
               seg.startsWith("**") && seg.endsWith("**") && seg.length > 4 ? (
-                <strong key={sIdx} className="font-bold text-white">
+                <strong key={sIdx} className="font-bold text-[#101828] dark:text-white">
                   {seg.slice(2, -2)}
                 </strong>
               ) : (
@@ -67,33 +60,28 @@ function FormattedAssistantText({ text }: { text: string }) {
   );
 }
 
-function ActionChips({ actions }: { actions: AssistantExecutedAction[] }) {
-  if (actions.length === 0) return null;
+function ActionTicks({ actions }: { actions: AssistantExecutedAction[] }) {
+  const mutatedActions = actions.filter((a) => a.mutated && a.ok);
+  if (mutatedActions.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-1.5 mb-2.5">
-      {actions.map((action, idx) => (
+    <div className="flex flex-wrap gap-1 mb-1.5">
+      {mutatedActions.map((action, idx) => (
         <span
           key={`${action.tool}-${idx}`}
-          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
-            !action.ok
-              ? "bg-rose-500/15 text-rose-200 border-rose-400/30"
-              : action.mutated
-              ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/35"
-              : "bg-white/10 text-emerald-100/80 border-white/15"
-          }`}
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-400/30"
         >
-          {action.mutated && action.ok ? (
-            <CheckCircle2 className="w-3 h-3 text-emerald-300 shrink-0" />
-          ) : (
-            <Database className="w-2.5 h-2.5 shrink-0 opacity-80" />
-          )}
-          <span className="truncate max-w-[240px]">{action.label}</span>
+          <CheckCircle2 className="w-2.5 h-2.5 shrink-0" />
+          <span className="truncate max-w-[200px]">{action.label}</span>
         </span>
       ))}
     </div>
   );
 }
 
+/**
+ * Pop-up flotante compacto estilo Siri en la esquina inferior derecha:
+ * deja visible el CRM detrás, permite hablar o escribir con acciones rápidas y ocupa poco espacio.
+ */
 export default function AiAssistantModal({
   isOpen,
   onClose,
@@ -104,13 +92,12 @@ export default function AiAssistantModal({
   const { user } = useAuth();
   const [draft, setDraft] = useState("");
   const scrollEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const lastSpokenMessageIdRef = useRef<string | null>(null);
   const triggeredByVoiceRef = useRef(false);
 
   const effectiveClientId = user?.isClientUser ? user.clientId : activeClientId;
   const effectiveBrandName = user?.isClientUser ? user.clientName || "Mi Empresa" : activeClientName;
-  const canViewCampaigns = !user?.isClientUser || Boolean(user?.isClientOwner);
 
   const {
     messages,
@@ -118,8 +105,6 @@ export default function AiAssistantModal({
     error,
     statusLoaded,
     aiConfigured,
-    provider,
-    model,
     sendMessage,
     resetChat,
   } = useBunkerAssistant({
@@ -139,7 +124,6 @@ export default function AiAssistantModal({
   const voice = useAssistantVoice({ onTranscriptReady: handleVoiceTranscript });
   const { stopListening, stopSpeaking, speakReply, speechOutputEnabled } = voice;
 
-  // Leer en voz alta la nueva respuesta cuando el usuario habló o dejó la voz activada
   useEffect(() => {
     if (!isOpen || messages.length === 0) return;
     const latest = messages[messages.length - 1];
@@ -151,7 +135,6 @@ export default function AiAssistantModal({
     triggeredByVoiceRef.current = false;
   }, [isOpen, messages, speakReply, speechOutputEnabled]);
 
-  // Detener micrófono y lectura al cerrar el modal
   useEffect(() => {
     if (!isOpen) {
       stopListening();
@@ -182,40 +165,29 @@ export default function AiAssistantModal({
     ? "speaking"
     : "idle";
 
-  const statusText = voice.isListening
-    ? "Escuchando… habla ahora"
+  const subtitle = voice.isListening
+    ? "Escuchando…"
     : voice.isTranscribing
-    ? "Transcribiendo tu voz…"
+    ? "Transcribiendo…"
     : sending
-    ? "Consultando y ejecutando en el CRM…"
+    ? "Procesando…"
     : voice.isSpeaking
-    ? "Respondiendo…"
-    : "Toca el orbe para hablar o escribe abajo";
-
-  const suggestions = canViewCampaigns
-    ? [...BASE_SUGGESTIONS, MANAGER_EXTRA_SUGGESTION]
-    : BASE_SUGGESTIONS;
+    ? "Hablando…"
+    : effectiveBrandName || "Asistente CRM";
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const text = draft.trim();
     if (!text || sending) return;
-    voice.stopSpeaking();
+    stopSpeaking();
     triggeredByVoiceRef.current = false;
     setDraft("");
     await sendMessage(text);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      void handleSubmit();
-    }
-  };
-
   const handleOrbClick = () => {
     if (voice.isSpeaking) {
-      voice.stopSpeaking();
+      stopSpeaking();
       return;
     }
     if (voice.voiceSupported) {
@@ -225,295 +197,213 @@ export default function AiAssistantModal({
     }
   };
 
-  const providerLabel = provider === AI_PROVIDER.GEMINI ? "Gemini" : "OpenAI";
-
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-md animate-in fade-in duration-150">
-      {/* Fondo clickeable para cerrar */}
-      <button
-        type="button"
-        aria-label="Cerrar fondo de Bunker Assistant"
-        onClick={onClose}
-        className="fixed inset-0 cursor-default"
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Bunker Assistant"
-        className="relative z-10 w-full sm:max-w-xl h-[92dvh] sm:h-[710px] max-h-[94dvh] rounded-t-[32px] sm:rounded-[32px] overflow-hidden border border-emerald-400/25 shadow-[0_24px_80px_rgba(0,0,0,0.65)] bg-[#061813]/95 backdrop-blur-2xl text-white flex flex-col animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200"
-      >
-        {/* Resplandor ambiental estilo Siri */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[380px] h-[220px] rounded-full blur-3xl opacity-45"
-          style={{
-            background:
-              "radial-gradient(circle, rgba(16,185,129,0.55) 0%, rgba(245,158,11,0.28) 45%, transparent 72%)",
-          }}
-        />
-
-        {/* Barra superior minimalista */}
-        <div className="relative z-10 px-4 sm:px-5 pt-4 pb-3 flex items-center justify-between gap-2 border-b border-white/10 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs sm:text-sm font-black tracking-tight text-white truncate">
+    <aside
+      role="dialog"
+      aria-label="Bunker Assistant"
+      className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-5 sm:bottom-5 z-50 sm:w-[360px] max-w-[calc(100vw-1.5rem)] rounded-[26px] overflow-hidden bg-white/95 dark:bg-[#0B1C17]/95 backdrop-blur-2xl border border-[#E2E5EB] dark:border-emerald-400/25 shadow-[0_18px_50px_rgba(0,0,0,0.22)] dark:shadow-[0_18px_55px_rgba(0,0,0,0.65)] flex flex-col animate-in fade-in slide-in-from-bottom-3 duration-150"
+    >
+      {/* Cabecera compacta (1 sola fila limpia) */}
+      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-[#EAECF0] dark:border-white/10 bg-gradient-to-r from-[#F8FAF9] to-white dark:from-[#07261E] dark:to-[#0B1C17]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={handleOrbClick}
+            title={voice.isListening ? "Detener voz" : "Toca para hablar"}
+            aria-label={voice.isListening ? "Detener micrófono" : "Hablar con Bunker Assistant"}
+            className="shrink-0 rounded-full transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+          >
+            <BunkerVoiceOrb
+              mode={orbMode}
+              size="xs"
+              centerIcon={voice.isListening ? "waves" : "mic"}
+            />
+          </button>
+          <div className="min-w-0 leading-tight">
+            <p className="text-xs font-extrabold text-[#101828] dark:text-white truncate">
               Bunker Assistant
-            </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-semibold text-emerald-100/90 truncate max-w-[170px]">
-              <Building2 className="w-2.5 h-2.5 text-amber-300 shrink-0" />
-              <span className="truncate">{effectiveBrandName || "Vista general"}</span>
-            </span>
-            {statusLoaded && aiConfigured && (
-              <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-[10px] font-semibold text-emerald-200">
-                {providerLabel} · {model}
-              </span>
-            )}
+            </p>
+            <p className="text-[11px] text-[#667085] dark:text-emerald-200/75 truncate">
+              {subtitle}
+            </p>
           </div>
+        </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (speechOutputEnabled) stopSpeaking();
+              voice.setSpeechOutputEnabled(!speechOutputEnabled);
+            }}
+            title={speechOutputEnabled ? "Silenciar voz" : "Activar voz"}
+            aria-label="Alternar respuesta hablada"
+            className="w-7 h-7 rounded-full text-[#667085] dark:text-emerald-100/75 hover:bg-[#F2F4F7] dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            {speechOutputEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+          </button>
+
+          {messages.length > 0 && (
             <button
               type="button"
               onClick={() => {
-                if (voice.speechOutputEnabled) voice.stopSpeaking();
-                voice.setSpeechOutputEnabled(!voice.speechOutputEnabled);
+                stopSpeaking();
+                resetChat();
               }}
-              title={
-                voice.speechOutputEnabled
-                  ? "Respuesta con voz activada (clic para silenciar)"
-                  : "Respuesta hablada silenciada (clic para activar)"
-              }
-              aria-label="Alternar respuesta hablada"
-              className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
-                voice.speechOutputEnabled
-                  ? "bg-emerald-500/20 border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/30"
-                  : "bg-white/10 border-white/15 text-white/60 hover:text-white"
-              }`}
+              disabled={sending}
+              title="Limpiar chat"
+              aria-label="Limpiar chat"
+              className="w-7 h-7 rounded-full text-[#667085] dark:text-emerald-100/75 hover:bg-[#F2F4F7] dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40"
             >
-              {voice.speechOutputEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              <RotateCcw className="w-3.5 h-3.5" />
             </button>
+          )}
 
-            {messages.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  voice.stopSpeaking();
-                  resetChat();
-                }}
-                disabled={sending}
-                title="Nueva conversación"
-                aria-label="Nueva conversación"
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Cerrar Bunker Assistant"
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white/85 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar asistente"
+            className="w-7 h-7 rounded-full text-[#667085] dark:text-emerald-100/75 hover:bg-[#F2F4F7] dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
+      </div>
 
-        {/* Aviso claro si falta configurar la clave en servidor */}
+      {/* Cuerpo compacto: crece solo lo necesario (sin huecos vacíos gigantes) */}
+      <div className="px-3.5 py-3 overflow-y-auto max-h-[340px] space-y-2.5">
         {statusLoaded && !aiConfigured && (
-          <div className="relative z-10 mx-4 mt-3 p-3 rounded-2xl bg-amber-500/15 border border-amber-400/35 text-amber-100 text-xs flex items-start gap-2.5 shrink-0">
-            <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-            <p className="leading-relaxed">
-              Falta configurar <code className="font-mono font-semibold text-white">GEMINI_API_KEY</code> en Dokploy
-              para que Bunker Assistant responda y ejecute acciones.
-            </p>
+          <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-900 dark:text-amber-100 text-[11px] flex items-start gap-2">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+            <span>Falta configurar GEMINI_API_KEY en Dokploy.</span>
           </div>
         )}
 
-        {/* Escenario interactivo: Orbe Siri + Conversación */}
-        <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
-          {messages.length === 0 ? (
-            /* Modo Siri de bienvenida centrado */
-            <div className="min-h-full flex flex-col items-center justify-center text-center py-4 space-y-6">
-              <button
-                type="button"
-                onClick={handleOrbClick}
-                aria-label={voice.isListening ? "Detener micrófono" : "Hablar con Bunker Assistant"}
-                className="relative rounded-full focus:outline-hidden focus-visible:ring-4 focus-visible:ring-emerald-400/50 transition-transform duration-200 hover:scale-105 active:scale-95 cursor-pointer"
-              >
-                <BunkerVoiceOrb
-                  mode={orbMode}
-                  size="lg"
-                  centerIcon={voice.isListening ? "waves" : "mic"}
-                />
-              </button>
+        {messages.length === 0 ? (
+          <div className="space-y-2.5">
+            <p className="text-xs text-[#475467] dark:text-emerald-100/80">
+              {voice.isListening
+                ? "Te escucho, dime qué necesitas hacer…"
+                : "¿Qué quieres consultar o hacer?"}
+            </p>
 
-              <div className="space-y-1.5 max-w-md">
-                <h2 className="text-xl sm:text-2xl font-black tracking-tight bg-gradient-to-r from-white via-emerald-100 to-amber-200 bg-clip-text text-transparent">
-                  {voice.isListening ? "Te escucho…" : "¿En qué te ayudo hoy?"}
-                </h2>
-                <p className="text-xs text-emerald-100/75 font-medium">{statusText}</p>
-                {voice.interimTranscript && (
-                  <p className="mt-2 px-4 py-2 rounded-2xl bg-white/10 border border-emerald-400/30 text-sm text-white font-medium italic animate-in fade-in">
-                    «{voice.interimTranscript}»
-                  </p>
-                )}
-              </div>
-
-              {/* Comandos rápidos */}
-              <div className="w-full max-w-md space-y-2 pt-1">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-200/60">
-                  Prueba decir o tocar
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {suggestions.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      disabled={sending}
-                      onClick={() => {
-                        triggeredByVoiceRef.current = false;
-                        void sendMessage(prompt);
-                      }}
-                      className="px-3.5 py-2 rounded-full bg-white/[0.08] hover:bg-emerald-500/20 border border-white/15 hover:border-emerald-400/40 text-xs font-medium text-emerald-50 transition-all cursor-pointer disabled:opacity-50"
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* Conversación activa con mini-orbe Siri reactivo en cabecera */
-            <>
-              <div className="sticky top-0 z-10 -mx-1 px-3 py-2 rounded-2xl bg-[#061813]/85 backdrop-blur-md border border-white/10 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleOrbClick}
-                  aria-label={voice.isListening ? "Detener micrófono" : "Hablar con Bunker Assistant"}
-                  className="shrink-0 rounded-full transition-transform hover:scale-105 active:scale-95 cursor-pointer"
-                >
-                  <BunkerVoiceOrb
-                    mode={orbMode}
-                    size="sm"
-                    centerIcon={voice.isListening ? "waves" : "mic"}
-                  />
-                </button>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-white truncate">{statusText}</p>
-                  {voice.interimTranscript ? (
-                    <p className="text-xs text-emerald-200 italic truncate">«{voice.interimTranscript}»</p>
-                  ) : (
-                    <p className="text-[11px] text-emerald-100/65 truncate">
-                      Puedo buscar, resumir, crear y editar todo en tu CRM.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-3.5 pt-1">
-                {messages.map((msg) =>
-                  msg.role === "user" ? (
-                    <div key={msg.id} className="flex justify-end">
-                      <div className="max-w-[84%] rounded-2xl rounded-tr-sm px-4 py-2.5 bg-gradient-to-br from-emerald-600 to-[#0B5C47] text-white text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap shadow-md border border-emerald-400/25">
-                        {msg.content}
-                      </div>
-                    </div>
-                  ) : (
-                    <div key={msg.id} className="flex justify-start">
-                      <div className="max-w-[92%] rounded-2xl rounded-tl-sm p-3.5 bg-white/[0.08] border border-white/12 shadow-sm">
-                        {msg.actions && msg.actions.length > 0 && <ActionChips actions={msg.actions} />}
-                        <FormattedAssistantText text={msg.content} />
-                      </div>
-                    </div>
-                  )
-                )}
-
-                {(sending || voice.isTranscribing) && (
-                  <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-white/[0.06] border border-white/10 w-fit text-xs text-emerald-100/85 animate-in fade-in">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-300" />
-                    <span>{voice.isTranscribing ? "Transcribiendo voz…" : "Trabajando en el CRM…"}</span>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-
-          {(error || voice.voiceError) && (
-            <div
-              role="alert"
-              className="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-400/35 text-rose-100 text-xs flex items-start gap-2.5"
-            >
-              <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
-              <p className="leading-relaxed">{error || voice.voiceError}</p>
-            </div>
-          )}
-
-          <div ref={scrollEndRef} />
-        </div>
-
-        {/* Barra inferior de voz + escritura */}
-        <form
-          onSubmit={handleSubmit}
-          className="relative z-10 p-3 sm:p-4 pb-[calc(0.85rem+env(safe-area-inset-bottom))] sm:pb-4 bg-[#04120E]/90 border-t border-white/10 shrink-0"
-        >
-          <div className="flex items-end gap-2">
-            {voice.voiceSupported && (
-              <button
-                type="button"
-                onClick={voice.toggleListening}
-                disabled={sending || voice.isTranscribing}
-                aria-label={voice.isListening ? "Detener dictado" : "Hablar por micrófono"}
-                title={voice.isListening ? "Detener y enviar" : "Hablar con Bunker Assistant"}
-                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer disabled:opacity-45 ${
-                  voice.isListening
-                    ? "bg-rose-500 hover:bg-rose-600 text-white shadow-[0_0_24px_rgba(244,63,94,0.6)] animate-pulse"
-                    : "bg-gradient-to-br from-emerald-500 to-amber-500 hover:brightness-110 text-[#04120E] shadow-[0_0_20px_rgba(16,185,129,0.35)]"
-                }`}
-              >
-                {voice.isListening ? (
-                  <Square className="w-4 h-4 fill-current" />
-                ) : (
-                  <Mic className="w-5 h-5 stroke-[2.2]" />
-                )}
-              </button>
+            {voice.interimTranscript && (
+              <p className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-400/30 text-xs text-[#073B2E] dark:text-emerald-100 italic">
+                «{voice.interimTranscript}»
+              </p>
             )}
 
-            <textarea
-              ref={inputRef}
-              rows={1}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={handleKeyDown}
-              disabled={sending}
-              placeholder={
-                voice.isListening
-                  ? "Escuchando… toca el cuadrado rojo para enviar"
-                  : "Habla o escribe: ej. Registra a Carlos Gómez +57300..."
-              }
-              className="flex-1 bg-white/[0.08] border border-white/15 rounded-2xl px-3.5 py-2.5 text-sm sm:text-xs text-white placeholder:text-emerald-100/45 focus:outline-hidden focus:border-emerald-400/70 focus:bg-white/[0.11] resize-none max-h-28 leading-relaxed transition-colors"
-            />
-
-            <button
-              type="submit"
-              disabled={sending || !draft.trim()}
-              aria-label="Enviar mensaje"
-              className="w-11 h-11 rounded-2xl bg-white hover:bg-emerald-50 text-[#061813] flex items-center justify-center shrink-0 shadow-xs transition-all active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-            >
-              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            </button>
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_ACTIONS.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => {
+                    triggeredByVoiceRef.current = false;
+                    void sendMessage(item.prompt);
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-[#F2F4F7] dark:bg-white/10 hover:bg-[#073B2E] hover:text-white dark:hover:bg-emerald-500/30 text-[#101828] dark:text-emerald-50 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
+        ) : (
+          <div className="space-y-2.5">
+            {messages.map((msg) =>
+              msg.role === "user" ? (
+                <div key={msg.id} className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-sm px-3 py-2 bg-[#073B2E] text-white text-xs leading-relaxed whitespace-pre-wrap">
+                    {msg.content}
+                  </div>
+                </div>
+              ) : (
+                <div key={msg.id} className="flex justify-start">
+                  <div className="max-w-[92%] rounded-2xl rounded-bl-sm px-3 py-2 bg-[#F8F9FA] dark:bg-white/[0.08] border border-[#EAECF0] dark:border-white/10">
+                    {msg.actions && msg.actions.length > 0 && <ActionTicks actions={msg.actions} />}
+                    <FormattedAssistantText text={msg.content} />
+                  </div>
+                </div>
+              )
+            )}
 
-          <div className="flex items-center justify-between text-[10px] text-emerald-100/50 mt-2 px-1">
-            <span>
-              {voice.voiceSupported
-                ? "Toca el micrófono o el orbe para hablar, o escribe tu instrucción."
-                : "Escribe tu instrucción; todas las acciones quedan auditadas."}
-            </span>
-            {!voice.voiceSupported && <MicOff className="w-3 h-3 opacity-60" />}
+            {voice.interimTranscript && (
+              <div className="flex justify-end">
+                <div className="max-w-[85%] rounded-2xl px-3 py-1.5 bg-emerald-50 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-400/30 text-xs text-[#073B2E] dark:text-emerald-100 italic">
+                  «{voice.interimTranscript}»
+                </div>
+              </div>
+            )}
+
+            {(sending || voice.isTranscribing) && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F2F4F7] dark:bg-white/10 text-[11px] text-[#475467] dark:text-emerald-100/80">
+                <Loader2 className="w-3 h-3 animate-spin text-emerald-600 dark:text-amber-300" />
+                <span>{voice.isTranscribing ? "Transcribiendo…" : "Ejecutando…"}</span>
+              </div>
+            )}
           </div>
-        </form>
+        )}
+
+        {(error || voice.voiceError) && (
+          <div
+            role="alert"
+            className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 text-rose-700 dark:text-rose-100 text-[11px] flex items-start gap-2 leading-snug"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
+            <span>{error || voice.voiceError}</span>
+          </div>
+        )}
+
+        <div ref={scrollEndRef} />
       </div>
-    </div>
+
+      {/* Barra inferior minimalista: hablar o escribir */}
+      <form
+        onSubmit={handleSubmit}
+        className="p-2.5 border-t border-[#EAECF0] dark:border-white/10 bg-[#F8F9FA]/80 dark:bg-[#061410]/90 flex items-center gap-1.5"
+      >
+        {voice.voiceSupported && (
+          <button
+            type="button"
+            onClick={voice.toggleListening}
+            disabled={sending || voice.isTranscribing}
+            aria-label={voice.isListening ? "Detener y enviar voz" : "Hablar"}
+            title={voice.isListening ? "Detener y enviar" : "Hablar"}
+            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer disabled:opacity-45 ${
+              voice.isListening
+                ? "bg-rose-500 hover:bg-rose-600 text-white shadow-[0_0_16px_rgba(244,63,94,0.55)] animate-pulse"
+                : "bg-gradient-to-br from-[#073B2E] via-emerald-600 to-amber-500 text-white shadow-xs hover:brightness-110"
+            }`}
+          >
+            {voice.isListening ? (
+              <Square className="w-3.5 h-3.5 fill-current" />
+            ) : (
+              <Mic className="w-4 h-4" />
+            )}
+          </button>
+        )}
+
+        <input
+          ref={inputRef}
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          disabled={sending}
+          placeholder={voice.isListening ? "Escuchando…" : "Habla o escribe…"}
+          className="flex-1 min-w-0 bg-white dark:bg-white/[0.08] border border-[#E2E5EB] dark:border-white/15 rounded-full px-3.5 py-2 text-xs text-[#101828] dark:text-white placeholder:text-[#8C929D] dark:placeholder:text-emerald-100/45 focus:outline-hidden focus:border-[#073B2E] dark:focus:border-emerald-400"
+        />
+
+        <button
+          type="submit"
+          disabled={sending || !draft.trim()}
+          aria-label="Enviar"
+          className="w-9 h-9 rounded-full bg-[#073B2E] hover:bg-[#094D3C] dark:bg-white dark:hover:bg-emerald-50 text-white dark:text-[#061813] flex items-center justify-center shrink-0 transition-all active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+        >
+          {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+        </button>
+      </form>
+    </aside>
   );
 }
