@@ -242,6 +242,8 @@ async function diagnoseTwilioAccountHealth(authHeader: string): Promise<string[]
             warnings.push(
               code === 30913
                 ? "Campaña A2P 10DLC de SMS rechazada (código 30913). Reenvíala en Twilio usando /sms-consent (ya trae las dos casillas separadas)."
+                : code === 30896
+                ? "Campaña A2P 10DLC rechazada (código 30896): el Message Flow no listaba todas las formas de suscripción (formulario web + palabras clave START/YES/UNSTOP). Edítala y reenvíala en Twilio."
                 : `Campaña A2P 10DLC de SMS rechazada en Twilio${code ? ` (#${code})` : ""}. Revisa Messaging → Regulatory Compliance → A2P 10DLC.`
             );
           } else if (st === "PENDING" || st === "IN_PROGRESS") {
@@ -441,6 +443,7 @@ const TWILIO_ERROR_MESSAGE: Record<number, string> = {
   30008: "Error desconocido de la operadora móvil al entregar el SMS.",
   30034: "El número remitente (+1) fue bloqueado por las operadoras de EE.UU. (error 30034: A2P 10DLC). Se requiere que la campaña A2P 10DLC esté aprobada en Twilio Console para enviar SMS a números de EE.UU.",
   30893: "La campaña A2P 10DLC fue rechazada en Twilio por formato inválido en los mensajes de ejemplo (deben incluir nombre de marca y 'Reply STOP to unsubscribe').",
+  30896: "La campaña A2P 10DLC fue rechazada (30896) porque el Message Flow no describe todas las formas de opt-in (formulario web + palabras clave START/YES/UNSTOP).",
   30910: "La campaña A2P 10DLC fue rechazada en Twilio porque la descripción no está en inglés (las operadoras de EE.UU. exigen inglés).",
   30913: "La campaña A2P 10DLC fue rechazada porque pedía en una sola casilla consentimiento de servicio y de marketing. Debe tener una casilla separada para marketing.",
   572002: "Tu cuenta de Twilio está en modo Prueba (Trial) y requiere que el número destino esté verificado en Twilio Console, o que hagas 'Upgrade' en tu cuenta de Twilio agregando saldo ($20 USD) para enviar a cualquier número.",

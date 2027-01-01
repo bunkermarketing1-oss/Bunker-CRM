@@ -70,6 +70,9 @@ const CONTENT = {
       "Recuerda: Puedes enviar STOP en cualquier momento para darte de baja o HELP para recibir asistencia.",
     registerAnother: "Registrar otro número",
     legalSectionTitle: "Términos del Programa de Mensajería SMS (CTIA & A2P 10DLC)",
+    keywordOptInTitle: "Opción 2: Suscripción o Reactivación por Palabra Clave (SMS)",
+    keywordOptInBody:
+      "También puedes suscribirte o reactivar tus notificaciones enviando la palabra clave START, YES o UNSTOP por SMS al +1 (469) 778-3339. Al enviarla recibirás un SMS de confirmación de Bunker Creative Agency LLC (Bunker Agency) con el nombre del programa, aviso de frecuencia variable, tarifas de mensajes y datos (Msg & data rates may apply) e instrucciones para responder HELP (ayuda) o STOP (cancelar en cualquier momento).",
     programNameLabel: "Nombre del Programa:",
     programNameValue: "Notificaciones y Atención al Cliente de Bunker Agency",
     carriersLabel: "Operadores soportados:",
@@ -126,6 +129,9 @@ const CONTENT = {
       "Reminder: You can reply STOP at any time to cancel receiving messages, or reply HELP for assistance.",
     registerAnother: "Submit another number",
     legalSectionTitle: "SMS Program Terms & Disclosures (CTIA & A2P 10DLC)",
+    keywordOptInTitle: "Option 2: Keyword Opt-In (Text-to-Join / Re-Subscribe)",
+    keywordOptInBody:
+      "You may also opt in or re-subscribe at any time by texting the keyword START, YES, or UNSTOP to +1 (469) 778-3339. Upon texting any of these keywords, you will receive an automated confirmation SMS from Bunker Creative Agency LLC (Bunker Agency) confirming your subscription, stating that message frequency varies and message and data rates may apply, with instructions to reply HELP for assistance or STOP to unsubscribe at any time.",
     programNameLabel: "Program Name:",
     programNameValue: "Bunker Agency Customer Care & Notification Alerts",
     carriersLabel: "Supported Carriers:",
@@ -500,7 +506,25 @@ export default function SmsConsentPage() {
                     >
                       {CONTACT_EMAIL}
                     </a>
-                    .
+                    .{t.termsIntro}
+                    <Link
+                      href={ROUTES.TERMS}
+                      target="_blank"
+                      className="underline font-bold text-amber-600 dark:text-amber-400 hover:text-amber-700 inline-flex items-center gap-0.5"
+                    >
+                      {t.termsLink}
+                      <ExternalLink className="w-3 h-3 inline" />
+                    </Link>
+                    {t.andWord}
+                    <Link
+                      href={ROUTES.PRIVACY}
+                      target="_blank"
+                      className="underline font-bold text-amber-600 dark:text-amber-400 hover:text-amber-700 inline-flex items-center gap-0.5"
+                    >
+                      {t.privacyLink}
+                      <ExternalLink className="w-3 h-3 inline" />
+                    </Link>
+                    {t.dot}
                   </span>
                 </label>
               </div>
@@ -533,6 +557,14 @@ export default function SmsConsentPage() {
             <MessageSquare className="w-4 h-4 text-amber-500" />
             {t.legalSectionTitle}
           </h3>
+
+          <div className="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 space-y-1.5">
+            <span className="font-bold text-[#121417] dark:text-white block flex items-center gap-1.5">
+              <Phone className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              {t.keywordOptInTitle}
+            </span>
+            <p className="leading-relaxed text-[#344054] dark:text-[#CBD5E1]">{t.keywordOptInBody}</p>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-4 rounded-xl bg-[#F8F9FA] dark:bg-[#181B22] border border-[#E2E5EB] dark:border-[#242A35] space-y-1">
